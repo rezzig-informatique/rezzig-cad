@@ -105,3 +105,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { gh release create "${{ github.ref_name }}" $files --prerelease --generate-notes }
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
