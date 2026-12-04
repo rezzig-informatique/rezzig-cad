@@ -33,6 +33,7 @@ jobs:
             automake
             libtool
             git
+            python
             pcre2-devel
 
       - name: Build dwg2dxf
@@ -43,9 +44,13 @@ jobs:
           ./autogen.sh
           ./configure --disable-bindings --disable-trace
           make -j2 -C src CFLAGS='-g -O0'
-          make -C programs CFLAGS='-g -O0' dwg2dxf
+          make -C programs CFLAGS='-g -O0' dwg2dxf dxf2dwg
           mkdir -p ../bin
-          cp programs/dwg2dxf.exe ../bin/
+          cp programs/dwg2dxf.exe programs/dxf2dwg.exe ../bin/
+          # copy runtime DLLs the converters depend on (msys2/mingw)
+          for f in programs/dwg2dxf.exe programs/dxf2dwg.exe; do
+            ldd "$f" | grep -i mingw | awk '{print $3}' | xargs -r -I{} cp {} ../bin/
+          done
           ls -la ../bin
 
       - uses: actions/setup-node@v4
@@ -60,11 +65,12 @@ jobs:
       - name: Install and build portable exe
         run: |
           npm install --no-save electron@${{ matrix.electron }} electron-builder@24
-          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.3.0-${{ matrix.suffix }}.exe
+          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.4.0-${{ matrix.suffix }}.exe
 
       - name: Checksums
-        shell: bash
-        run: cd dist && sha256sum RezzigCAD-*.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
+        run: |
+          cd dist
+          sha256sum RezzigCAD-0.4.0-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -73,10 +79,18 @@ jobs:
             dist/*.exe
             dist/SHA256SUMS-*.txt
 
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          files: |
-            dist/*.exe
-            dist/SHA256SUMS-*.txt
+          path: artifacts
+      - name: Publish release
+        run: |
+          $files = Get-ChildItem -Recurse artifacts -Include *.exe,SHA256SUMS-*.txt
+          gh release upload "${{ github.ref_name }}" $files --clobber 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create "${{ github.ref_name }}" $files --prerelease --generate-notes }
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
