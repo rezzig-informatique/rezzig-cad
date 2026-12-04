@@ -24,7 +24,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **دعم اللمس للهواتف والأجهزة اللوحية (أندرويد)**: إصبع واحد = رسم/تحديد/سحب نافذة التحديد/سحب المقابض، إصبعان = تكبير بالقرص وتحريك العرض، ضغطة مطوّلة = إنهاء السلسلة (مثل الزر الأيمن)، نقرة مزدوجة بأداة التحديد = ملاءمة الرسم، لوحة طبقات تنزلق فوق الشاشة على الهواتف الصغيرة، أزرار أكبر للمس.
 - **تحرير بالمقابض (GRIPS)**: حدد عنصراً لتظهر مقابض زرقاء — اسحبها للتمدد/التحريك (نهايات الخطوط، رؤوس متعدد الخطوط، مركز ونصف قطر الدائرة/القوس، محور القطع الناقص، مواضع النصوص والبلوكات)، تعمل بالفأرة واللمس، والتراجع يعيد الحركة كاملة.
 - **إدخال ديناميكي (DYN)**: قراءة حية قرب المؤشر للإحداثيات أو المسافة والزاوية أثناء الرسم — F12 أو زر «إدخال» في شريط الحالة.
-- أدوات تعديل متقدمة: **كسر (BREAK)** عند نقطة للخط/القوس/الدائرة/متعدد الخطوط، **دمج (JOIN)** للعناصر المتصلة في متعدد خطوط، **إغلاق/فتح متعدد الخطوط (PEDIT)**، **إطالة (LENGTHEN)** بطول كلي، **تقسيم (DIVIDE)** و**قياس (MEASURE)** بنقاط على طول العنصر، **بحث واستبدال (FIND)** في النصوص والخصائص، **تحديد سريع (QSELECT)** حسب النوع والطبقة، **قائمة (LIST)** لعرض بيانات أي عنصر، **استدارة (REVOLVE)** لإنشاء مجسّم 3D من شكل جانبي حول محور.
+- أدوات تعديل متقدمة: **كسر (BREAK)** عند نقطة للخط/القوس/الدائرة/متعدد الخطوط، **دمج (JOIN)** للعناصر المتصلة في متعدد خطوط، **تحرير متعدد الخطوط (PEDIT)**: إغلاق/فتح وإضافة وحذف الرؤوس، **إطالة (LENGTHEN)** بطول كلي، **تقسيم (DIVIDE)** و**قياس (MEASURE)** بنقاط أو بلوكات على طول العنصر (مع تدوير البلوك باتجاه المسار)، **بحث واستبدال (FIND)** في النصوص والخصائص، **تحديد سريع (QSELECT)** حسب النوع والطبقة، **قائمة (LIST)** لعرض بيانات أي عنصر، **استدارة (REVOLVE)** لإنشاء مجسّم 3D من شكل جانبي حول محور.
 - **تتبع قطبي (POLAR)** بزوايا 45 درجة (F10)، **تكبير بنافذة (Z)**، و**تكبير سابق (ZP)** بسجل عروض، عروض 3D جاهزة (علوي/أمامي/جانبي/أيزو: 3DTOP/3DFRONT/3DRIGHT/3DISO).
 - **مط (STRETCH)** للرؤوس داخل نافذة تقاطع، **محاذاة (ALIGN)** بنقطتي مصدر وهدف (تحريك+تدوير+تحجيم).
 - **تصدير التحديد (WBLOCK)**: حدّد عناصر ثم اكتب `WBLOCK` لتصديرها كملف DXF مستقل.
@@ -32,7 +32,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **تحرير النص بنقرة مزدوجة**: نقرة مزدوجة على أي نص/نص متعدد لفتح تحرير محتواه مباشرة.
 - استيراد **LEADER** كتقريب (خط موجه متعدد النقاط) قابل للتحرير والتصدير.
 - استيراد **الجداول (ACAD_TABLE)** كتقريب (شبكة خطوط + نصوص الخلايا) قابل للتحرير والتصدير.
-- استيراد **XLINE/RAY** (خطوط الإنشاء) كخطوط طويلة تمتد عبر مساحة الرسم.
+- استيراد ورسم **خطوط الإنشاء (XLINE/RAY)** ككيانات أصلية تُصدَّر إلى DXF، وأداة رسم لها (XLINE / RAY).
 - **نسخ ولصق داخل الرسم (Ctrl+C / Ctrl+V)**: نسخ التحديد ولصقه بإزاحة ثابتة مع بقاء الجديد محددًا.
 - استيراد **MULTILEADER** كتقريب (خط موجه + نص) قابل للتحرير والتصدير.
 - **أداء**: فهرس مكاني يُسرّع التحديد والتقاط النقاط على الرسومات الكبيرة، مع إخفاء العناصر خارج نافذة العرض.
@@ -62,14 +62,14 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - Layers, object snaps (endpoint/midpoint/center), ortho (F8), grid (F7), zoom/pan/fit.
 - **Grip editing (GRIPS)**: select an entity and drag its grips to stretch/move (line ends, polyline vertices, circle/arc center+radius, ellipse axis, text/block positions), works with mouse and touch, single undo per drag.
 - **Dynamic input (DYN)**: live heads-up readout of coordinates or distance+angle while drawing — F12 or the status-bar toggle.
-- Advanced editing: **BREAK** at point (line/arc/circle/polyline), **JOIN** connected entities into one polyline, **PEDIT** close/open, **LENGTHEN** to a total length, **DIVIDE**/**MEASURE** with points along an entity, **FIND** replace across texts and attributes, **QSELECT** by type and layer, **LIST** entity data, **REVOLVE** a profile into a 3D solid.
+- Advanced editing: **BREAK** at point (line/arc/circle/polyline), **JOIN** connected entities into one polyline, **PEDIT** close/open plus vertex add/remove, **LENGTHEN** to a total length, **DIVIDE**/**MEASURE** with points or blocks along an entity (blocks aligned to the path direction), **FIND** replace across texts and attributes, **QSELECT** by type and layer, **LIST** entity data, **REVOLVE** a profile into a 3D solid.
 - **Polar tracking** (45° steps, F10), **zoom window (Z)** and **zoom previous (ZP)** with view history, 3D view presets (3DTOP/3DFRONT/3DRIGHT/3DISO).
 - **STRETCH** vertices inside a crossing window, **ALIGN** by two source/target point pairs (move+rotate+scale).
 - MULTILEADER entities import as an editable approximation (leader polyline + text).
 - **In-drawing copy/paste (Ctrl+C / Ctrl+V)**: copy the selection and paste it with a fixed offset, keeping the new entities selected.
 - LEADER imports as a polyline approximation and exports as a plain polyline.
 - **ACAD_TABLE** imports as an approximation (grid lines + cell texts) and exports as plain entities.
-- **XLINE/RAY** construction lines import as long finite lines spanning the drawing extent.
+- **XLINE/RAY** construction lines import as native entities, export back to DXF, and have a drawing tool (XLINE / RAY).
 - **WBLOCK**: select entities, then type `WBLOCK` to export them as a standalone DXF file.
 - **Double-click text edit**: double-click any text/mtext entity to edit its contents in place.
 - MLINE imports as an approximation (centerline + two offset lines at the style scale) and is exported as plain polylines.
@@ -84,16 +84,16 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - المرفقات الخارجية تُحفظ في ملف المشروع فقط؛ في DXF تُدمج أولاً بزر «دمج». المرفقات لا تُصدَّر إلى DWG.
 - عرض 3D للمعاينة فقط (إيزومتري ثابت) — التحرير يتم في العرض العلوي ثنائي الأبعاد.
 - نصف قطر المحور الثاني للقطع الناقص يُقدَّر من نقطة ثالثة (مسافة عمودية عن المحور الأول).
-- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وACAD_TABLE يُستورد كتقريب (شبكة خطوط + نصوص الخلايا) ويُصدَّر كعناصر عادية، وXLINE/RAY يُستوردان كخطوط طويلة بامتداد مساحة الرسم، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
+- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وACAD_TABLE يُستورد كتقريب (شبكة خطوط + نصوص الخلايا) ويُصدَّر كعناصر عادية، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
 - Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported.
 - XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
 - MULTILEADER imports as a polyline+text approximation and is not written back as MULTILEADER.
 - The 3D view is an orbitable preview; editing happens in the 2D top view.
 - Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
-- Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, MULTILEADER, LIGHT, paper-space VIEWPORTs; ACAD_TABLE imports as a grid+texts approximation and exports as plain entities; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; XLINE/RAY import as long finite lines spanning the drawing extent; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
+- Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, MULTILEADER, LIGHT, paper-space VIEWPORTs; ACAD_TABLE imports as a grid+texts approximation and exports as plain entities; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
 
-- المقابض تمدّد وتحرّك فقط (لا تدوير/تحجيم من المقبض نفسه — استخدم أدوات تدوير/تحجيم). PEDIT يدعم الإغلاق/الفتح (بلا تحرير رؤوس أو استدارة Spline). DIVIDE/MEASURE يضعان كيانات نقطة فقط (بلا بلوكات على طول المسار).
-- Grips stretch/move only (no rotate/scale from grips — use the rotate/scale tools). PEDIT supports close/open only (no vertex edit or spline fit). DIVIDE/MEASURE place point entities only (no block-along-path).
+- المقابض تمدّد وتحرّك فقط (لا تدوير/تحجيم من المقبض نفسه — استخدم أدوات تدوير/تحجيم). DIVIDE/MEASURE ببلوك يدرج البلوك بمقياسه الأصلي مع تدويره باتجاه المسار.
+- Grips stretch/move only (no rotate/scale from grips — use the rotate/scale tools). DIVIDE/MEASURE with a block inserts it at its original scale, rotated to the path direction.
 
 ### حدود اللمس على الهاتف | Touch limits (honest)
 
