@@ -543,11 +543,46 @@ function drawIso() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#8ab4ff';
   ctx.font = '12px Tahoma';
-  ctx.fillText('عرض ثلاثي الأبعاد (معاينة فقط) — اضغط 3D للعودة', 10, 20);
+  ctx.fillText('عرض ثلاثي الأبعاد (معاينة 2D احتياطية) — اضغط 3D للعودة', 10, 20);
+}
+
+/* ---------- WebGL shaded 3D view (falls back to drawIso when WebGL is missing) ---------- */
+let gl3d = null, gl3dCanvas = null, gl3dMesh = null, gl3dDirty = true, gl3dFailed = false;
+let gl3dTarget = [0, 0, 0], gl3dBaseDist = 100, pan3d = null;
+function render3d() {
+  if (!gl3dFailed && !gl3dCanvas) {
+    gl3dCanvas = document.createElement('canvas');
+    gl3dCanvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:4';
+    const wrap = document.getElementById('cv-wrap');
+    if (wrap) wrap.appendChild(gl3dCanvas);
+    gl3d = (typeof WebGL3D !== 'undefined') ? WebGL3D.create(gl3dCanvas) : null;
+    if (!gl3d) { gl3dFailed = true; if (gl3dCanvas.parentNode) gl3dCanvas.parentNode.removeChild(gl3dCanvas); gl3dCanvas = null; }
+  }
+  if (gl3dFailed || !gl3d) { drawIso(); return; }
+  const w = canvas.width, h = canvas.height;
+  if (gl3dCanvas.width !== w || gl3dCanvas.height !== h) {
+    gl3dCanvas.width = w; gl3dCanvas.height = h;
+    gl3dCanvas.style.width = (w / dpr) + 'px'; gl3dCanvas.style.height = (h / dpr) + 'px';
+  }
+  if (gl3dDirty || !gl3dMesh) {
+    const flat = DXF.flatten(doc);
+    const ents = (flat.entities || []).filter(isVisible);
+    gl3dMesh = WebGL3D.buildMesh(ents,
+      e => DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#cfd6e4',
+      flatPolyline, arcPoints, ellipsePts);
+    const bb = WebGL3D.meshBBox(gl3dMesh);
+    if (bb) { gl3dTarget = bb.ctr.slice(); gl3dBaseDist = bb.size * 1.6; }
+    gl3d.upload(gl3dMesh);
+    gl3dDirty = false;
+  }
+  const dist = gl3dBaseDist / Math.max(0.1, view3dZoom);
+  const mats = WebGL3D.viewMats(view3dAng.az, view3dAng.el, dist, gl3dTarget, w / h);
+  gl3d.render(mats, w, h);
 }
 
 function draw() {
-  if (view3d) { drawIso(); return; }
+  if (view3d) { render3d(); return; }
+  gl3dDirty = true;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#16181d';
   ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
@@ -1056,6 +1091,13 @@ function snapCandidates(idxs) {
       case 'text': case 'point': case 'insert':
         pts.push([e.x, e.y]);
         break;
+      case 'xline': case 'ray': {
+        pts.push([e.x, e.y]);
+        const L = Math.hypot(e.dx, e.dy) || 1;
+        pts.push([e.x + e.dx / L * 50 / view.scale, e.y + e.dy / L * 50 / view.scale]);
+        pts.push([e.x - e.dx / L * 50 / view.scale, e.y - e.dy / L * 50 / view.scale]);
+        break;
+      }
       case 'solid': case 'face':
         e.pts.forEach(p => pts.push(p));
         break;
@@ -1095,6 +1137,18 @@ function findSnap(wx, wy) {
     if (!p) continue;
     const d = Math.hypot(wx - p[0], wy - p[1]);
     if (d < bd) { bd = d; best = p; }
+  }
+  /* nearest-point snap on construction lines */
+  for (const i of idxs) {
+    const e = doc.entities[i];
+    if (!e || !isVisible(e) || (e.type !== 'xline' && e.type !== 'ray')) continue;
+    const L = Math.hypot(e.dx, e.dy) || 1;
+    const ux = e.dx / L, uy = e.dy / L;
+    let t = (wx - e.x) * ux + (wy - e.y) * uy;
+    if (e.type === 'ray') t = Math.max(0, t);
+    const px = e.x + ux * t, py = e.y + uy * t;
+    const d = Math.hypot(wx - px, wy - py);
+    if (d < bd) { bd = d; best = [px, py]; }
   }
   return best;
 }
@@ -1139,6 +1193,7 @@ const HINTS = {
   dimrad: 'نصف قطر: انقر قوساً أو دائرة ثم موضع النص',
   hatch: 'هاشور: انقر متعدد خطوط مغلقاً ثم أدخل النمط',
   dist: 'مسافة: انقر نقطتين لقياس المسافة',
+  id: 'إحداثيات: انقر نقطة لعرض إحداثياتها',
   area: 'مساحة: انقر متعدد خطوط مغلقاً لقياس مساحته',
   pan: 'تحريك العرض: اسحب بالفأرة'
 };
@@ -2022,6 +2077,10 @@ function doClick(p) {
       }
       break;
     }
+    case 'id': {
+      toast('X = ' + p[0].toFixed(3) + '  Y = ' + p[1].toFixed(3));
+      break;
+    }
     case 'mirror': {
       if (!sel.size) { toast('حدد عناصر أولاً بأداة التحديد'); setTool('select'); break; }
       pending.push(p);
@@ -2275,7 +2334,8 @@ canvas.addEventListener('dblclick', ev => {
 });
 canvas.addEventListener('mousedown', ev => {
   const [sx, sy] = evtPos(ev);
-  if (view3d && ev.button === 0) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; ev.preventDefault(); return; }
+  if (view3d && ev.button === 0 && ev.shiftKey) { pan3d = { sx: sx, sy: sy, tx: gl3dTarget.slice() }; ev.preventDefault(); return; }
+  if (view3d && (ev.button === 0 || ev.button === 1)) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; ev.preventDefault(); return; }
   if (ev.button === 1 || tool === 'pan' || (ev.button === 0 && ev.altKey)) {
     drag = { sx: sx, sy: sy, ox: view.ox, oy: view.oy };
     ev.preventDefault();
@@ -2286,7 +2346,7 @@ canvas.addEventListener('mousedown', ev => {
   const [wx, wy] = s2w(sx, sy);
   if (tool === 'select') {
     const gd = pickGrip(wx, wy);
-    if (gd) { pushHistory(); gripDrag = gd; return; }
+    if (gd) { pushHistory(); gripDrag = gd; gripDrag.base = [gd.grip.x, gd.grip.y]; gripDrag.last = [gd.grip.x, gd.grip.y]; gripDrag.mode = 'stretch'; toast('اسحب المقبض — R تدوير، S تحجيم'); return; }
   }
   onClick(wx, wy);
 });
@@ -2299,16 +2359,41 @@ canvas.addEventListener('mousemove', ev => {
     const sp = findSnap(wx, wy);
     snapPt = sp;
     const q = sp || [wx, wy];
-    gripDrag.grip.set(q[0], q[1]);
+    if (gripDrag.mode === 'rotate') {
+      const a1 = Math.atan2(gripDrag.last[1] - gripDrag.base[1], gripDrag.last[0] - gripDrag.base[0]);
+      const a2 = Math.atan2(q[1] - gripDrag.base[1], q[0] - gripDrag.base[0]);
+      rotateEntity(gripDrag.e, gripDrag.base[0], gripDrag.base[1], a2 - a1);
+      gripDrag.last = q;
+    } else if (gripDrag.mode === 'scale') {
+      const d1 = Math.hypot(gripDrag.last[0] - gripDrag.base[0], gripDrag.last[1] - gripDrag.base[1]);
+      const d2 = Math.hypot(q[0] - gripDrag.base[0], q[1] - gripDrag.base[1]);
+      if (d1 > 1e-9) { scaleEntity(gripDrag.e, gripDrag.base[0], gripDrag.base[1], d2 / d1); gripDrag.last = q; }
+    } else {
+      gripDrag.grip.set(q[0], q[1]);
+    }
     markIndexDirty();
     draw();
     return;
   }
   if (selBox) { selBox.x1 = wx; selBox.y1 = wy; draw(); }
+  if (pan3d) {
+    const dist = gl3dBaseDist / Math.max(0.1, view3dZoom);
+    const wpp = dist * 0.64 / Math.max(1, (canvas.height / dpr) / 2);
+    const ca = Math.cos(view3dAng.az), sa = Math.sin(view3dAng.az);
+    const ce = Math.cos(view3dAng.el), se = Math.sin(view3dAng.el);
+    const right = [-sa, ca, 0];
+    const upw = [-se * ca, -se * sa, ce];
+    const dx = (sx - pan3d.sx) * wpp, dy = (sy - pan3d.sy) * wpp;
+    gl3dTarget = [pan3d.tx[0] - right[0] * dx - upw[0] * dy,
+      pan3d.tx[1] - right[1] * dx - upw[1] * dy,
+      pan3d.tx[2] - right[2] * dx - upw[2] * dy];
+    render3d();
+    return;
+  }
   if (orbit) {
     view3dAng.az = orbit.az + (sx - orbit.sx) * 0.01;
     view3dAng.el = Math.max(-1.4, Math.min(1.4, orbit.el + (sy - orbit.sy) * 0.01));
-    drawIso();
+    render3d();
     return;
   }
   if (drag) {
@@ -2341,7 +2426,7 @@ function finishSelBox() {
   }
 }
 window.addEventListener('mouseup', () => {
-  drag = null; orbit = null;
+  drag = null; orbit = null; pan3d = null;
   if (gripDrag) { gripDrag = null; refreshProps(); }
   finishSelBox();
 });
@@ -2361,7 +2446,7 @@ function tStart(touches) {
   if (touches.length >= 2) {
     clearTimeout(touchState.longTimer);
     if (selBox) { selBox = null; draw(); }
-    drag = null; orbit = null;
+    drag = null; orbit = null; pan3d = null;
     touchState.mode = 'pinch';
     const pi = pinchInfo(touches);
     touchState.pinch = { d: pi.d || 1, cx: pi.cx, cy: pi.cy, scale: view.scale, ox: view.ox, oy: view.oy, zoom3d: view3dZoom };
@@ -2376,7 +2461,7 @@ function tStart(touches) {
   snapPt = findSnap(wx, wy);
   if (view3d) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; }
   else if (tool === 'pan') { drag = { sx: sx, sy: sy, ox: view.ox, oy: view.oy }; }
-  else if (tool === 'select' && (gripDrag = pickGrip(wx, wy))) { pushHistory(); }
+  else if (tool === 'select' && (gripDrag = pickGrip(wx, wy))) { pushHistory(); gripDrag.base = [gripDrag.grip.x, gripDrag.grip.y]; gripDrag.last = [gripDrag.grip.x, gripDrag.grip.y]; gripDrag.mode = 'stretch'; }
   else onClick(wx, wy);
   touchState.longTimer = setTimeout(() => {
     if (touchState.mode === 'one' && !touchState.moved) { touchState.longFired = true; finishChain(); }
@@ -2388,7 +2473,7 @@ function tMove(touches) {
     const pi = pinchInfo(touches), st = touchState.pinch;
     if (view3d) {
       view3dZoom = Math.max(0.1, Math.min(20, st.zoom3d * (pi.d / st.d)));
-      drawIso();
+      render3d();
     } else {
       const k = pi.d / st.d;
       const wx0 = (st.cx - st.ox) / st.scale, wy0 = (st.oy - st.cy) / st.scale;
@@ -2409,7 +2494,18 @@ function tMove(touches) {
       const sp = findSnap(wx, wy);
       snapPt = sp;
       const q = sp || [wx, wy];
-      gripDrag.grip.set(q[0], q[1]);
+      if (gripDrag.mode === 'rotate') {
+        const a1 = Math.atan2(gripDrag.last[1] - gripDrag.base[1], gripDrag.last[0] - gripDrag.base[0]);
+        const a2 = Math.atan2(q[1] - gripDrag.base[1], q[0] - gripDrag.base[0]);
+        rotateEntity(gripDrag.e, gripDrag.base[0], gripDrag.base[1], a2 - a1);
+        gripDrag.last = q;
+      } else if (gripDrag.mode === 'scale') {
+        const d1 = Math.hypot(gripDrag.last[0] - gripDrag.base[0], gripDrag.last[1] - gripDrag.base[1]);
+        const d2 = Math.hypot(q[0] - gripDrag.base[0], q[1] - gripDrag.base[1]);
+        if (d1 > 1e-9) { scaleEntity(gripDrag.e, gripDrag.base[0], gripDrag.base[1], d2 / d1); gripDrag.last = q; }
+      } else {
+        gripDrag.grip.set(q[0], q[1]);
+      }
       markIndexDirty();
       draw();
       return;
@@ -2418,7 +2514,7 @@ function tMove(touches) {
     if (orbit) {
       view3dAng.az = orbit.az + (sx - orbit.sx) * 0.01;
       view3dAng.el = Math.max(-1.4, Math.min(1.4, orbit.el + (sy - orbit.sy) * 0.01));
-      drawIso();
+      render3d();
       return;
     }
     if (drag) {
@@ -2437,7 +2533,7 @@ function tEnd(touches) {
   }
   if (touchState.mode === 'one' && touches.length === 0) {
     const prevSel = sel;
-    drag = null; orbit = null;
+    drag = null; orbit = null; pan3d = null;
     if (gripDrag) { gripDrag = null; refreshProps(); }
     finishSelBox();
     if (!touchState.moved && !touchState.longFired && tool === 'select') {
@@ -2454,13 +2550,14 @@ canvas.addEventListener('touchend', ev => { ev.preventDefault(); tEnd(ev.touches
 canvas.addEventListener('touchcancel', () => {
   clearTimeout(touchState.longTimer);
   touchState.mode = null; touchState.pinch = null;
-  drag = null; orbit = null;
+  drag = null; orbit = null; pan3d = null;
   if (selBox) { selBox = null; draw(); }
 });
 canvas.addEventListener('wheel', ev => {
   ev.preventDefault();
   const [sx, sy] = evtPos(ev);
   const k = ev.deltaY < 0 ? 1.15 : 1 / 1.15;
+  if (view3d) { view3dZoom = Math.max(0.1, Math.min(20, view3dZoom * k)); render3d(); return; }
   const [wx, wy] = s2w(sx, sy);
   pushView();
   view.scale *= k;
@@ -2471,6 +2568,8 @@ canvas.addEventListener('wheel', ev => {
 
 window.addEventListener('keydown', ev => {
   if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
+  if (gripDrag && (ev.key === 'r' || ev.key === 'R')) { gripDrag.mode = 'rotate'; toast('وضع التدوير — اسحب حول المقبض'); return; }
+  if (gripDrag && (ev.key === 's' || ev.key === 'S')) { gripDrag.mode = 'scale'; toast('وضع التحجيم — اسحب بعيداً/قريباً من المقبض'); return; }
   if (ev.key === 'Escape') { gripDrag = null; pending = []; sel.clear(); setTool('select'); }
   else if (ev.key === 'F12') { ev.preventDefault(); dynOn = !dynOn; const db = document.querySelector('[data-st="dyn"]'); if (db) db.classList.toggle('active', dynOn); draw(); }
   else if (ev.key === 'F10') { ev.preventDefault(); polarOn = !polarOn; const pb = document.querySelector('[data-st="polar"]'); if (pb) pb.classList.toggle('active', polarOn); draw(); }
@@ -2990,6 +3089,7 @@ const COMMANDS = {
   'matchprop': 'matchprop', 'ma': 'matchprop', 'مطابقة': 'matchprop',
   'explode': 'explode', 'x': 'explode', 'تفجير': 'explode',
   'dist': 'dist', 'مسافة': 'dist',
+  'id': 'id', 'إحداثيات': 'id',
   'area': 'area', 'مساحة': 'area',
   'pan': 'pan', 'p': 'pan'
 };
@@ -3060,7 +3160,7 @@ function execCommand(txt) {
   const relMatch = raw.match(/^@?(-?[\d.]+)[,،](-?[\d.]+)$/);
   const polMatch = raw.match(/^@(-?[\d.]+)<(-?[\d.]+)$/);
   const numMatch = raw.match(/^-?[\d.]+$/);
-  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'chamfer', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point', 'explode', 'xline', 'ray'];
+  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'chamfer', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point', 'explode', 'xline', 'ray', 'id'];
   if (toolsWithPoints.indexOf(tool) >= 0) {
     if (relMatch && raw.charAt(0) !== '@') { doClick([parseFloat(relMatch[1]), parseFloat(relMatch[2])]); lastPoint = [parseFloat(relMatch[1]), parseFloat(relMatch[2])]; return; }
     if (relMatch && raw.charAt(0) === '@' && lastPoint) { const p = [lastPoint[0] + parseFloat(relMatch[1]), lastPoint[1] + parseFloat(relMatch[2])]; doClick(p); lastPoint = p; return; }
@@ -3118,10 +3218,10 @@ function execCommand(txt) {
     return;
   }
   if (low === 'zp' || raw === 'سابق') { zoomPrev(); return; }
-  if (low === '3dtop') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: 0, el: 1.45 }; drawIso(); return; }
-  if (low === '3dfront') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: 0, el: 0 }; drawIso(); return; }
-  if (low === '3dright') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: Math.PI / 2, el: 0 }; drawIso(); return; }
-  if (low === '3diso') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: -Math.PI / 4, el: Math.atan(1 / Math.sqrt(2)) }; drawIso(); return; }
+  if (low === '3dtop') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: 0, el: 1.45 }; render3d(); return; }
+  if (low === '3dfront') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: 0, el: 0 }; render3d(); return; }
+  if (low === '3dright') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: Math.PI / 2, el: 0 }; render3d(); return; }
+  if (low === '3diso') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: -Math.PI / 4, el: Math.atan(1 / Math.sqrt(2)) }; render3d(); return; }
   if (COMMANDS[low]) { setTool(COMMANDS[low]); return; }
   if (low === 'undo' || low === 'u' || raw === 'تراجع') { undo(); return; }
   if (low === 'redo' || raw === 'إعادة') { redo(); return; }
@@ -3561,6 +3661,8 @@ window.__getView = () => ({ scale: view.scale, ox: view.ox, oy: view.oy, zoom3d:
 window.__getSel = () => sel.size;
 window.__fillet = filletLines; window.__trim = trimEntity;
 window.__execCommand = execCommand;
+window.__findSnap = findSnap;
+window.__markIndexDirty = markIndexDirty;
 markToggle('btn-grid', true);
 markToggle('btn-snap', true);
 refreshLayoutTabs();
