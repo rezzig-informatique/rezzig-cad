@@ -11,6 +11,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - تفجير البلوكات والهاشور (EXPLODE)، أنماط أبعاد قابلة للتخصيص (DDIM: ارتفاع النص، حجم السهم، الكسور)، أنماط نص (STYLE: الخط والارتفاع)، مقياس نوع الخط لكل عنصر وللرسم كاملاً.
 - لوحة بلوكات للإدراج السريع، اختصارات لوحة مفاتيح شبيهة بأوتوكاد (L, C, A, M, E, T, H, B, I, X, F3, F7, F8, Ctrl+Z/Y/S/O/P/A).
 - خصائص البلوكات (ATTDEF): تعريف خصائص داخل البلوك، تُطلب قيمها عند الإدراج وتظهر في لوحة الخصائص وتُفكَّك بقيمها عند التفجير/التصدير.
+- تحديد بالنافذة (يسار=احتواء كامل، يمين=تقاطع)، شريط حالة بمفاتيح التقاط/شبكة/متعامد/سماكة.
+- لوحات ورقية متعددة (إضافة/إعادة تسمية/تبديل)، وحدات الرسم (UNITS)، حفظ تلقائي كل 30 ثانية مع استعادة.
 - أداء: إخفاء العناصر خارج نافذة العرض للرسومات الكبيرة.
 - أدوات تعديل: تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة (مستطيلة/دائرية)، إزاحة، تقويس، قص، تمديد، حذف، مطابقة خصائص، تراجع/إعادة، تنظيف (PURGE).
 - بلوكات (إنشاء/إدراج)، **مرفقات خارجية (XREF)** بعرض شبحي ودمج كبلوك، أبعاد (طولي ونصف قطر)، هاشور (مصمت وأنماط)، قياس مسافة ومساحة.
@@ -48,7 +50,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، ACAD_TABLE، MULTILEADER، MLINE، LIGHT، كيانات مساحة الورق (VIEWPORT)، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
 - Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported.
 - XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
-- The 3D view is a fixed isometric preview; editing happens in the 2D top view.
+- The 3D view is an orbitable preview; editing happens in the 2D top view.
+- Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
 - Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, MLINE, LIGHT, paper-space VIEWPORTs; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
 
 ## ويندوز 7 / 10 / 11 | Windows versions
