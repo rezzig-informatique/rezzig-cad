@@ -43,8 +43,8 @@ jobs:
           cd libredwg
           ./autogen.sh
           ./configure --disable-bindings --disable-trace
-          make -j2 -C src CFLAGS='-g -O0'
-          make -C programs CFLAGS='-g -O0' dwg2dxf dxf2dwg
+          make -j2 -C src CFLAGS='-g -O0 -Wno-error'
+          make -C programs CFLAGS='-g -O0 -Wno-error' dwg2dxf dxf2dwg
           mkdir -p ../bin
           cp programs/dwg2dxf.exe programs/dxf2dwg.exe ../bin/
           # copy runtime DLLs the converters depend on (msys2/mingw)
