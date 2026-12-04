@@ -15,7 +15,7 @@ function dxf2dwgPath() { return binPath('dxf2dwg'); }
 
 // Export DWG (AutoCAD R2000) via LibreDWG's dxf2dwg. Inserts are flattened
 // by the renderer before saving because dxf2dwg does not write BLOCK defs.
-function saveDwg(win, dxfText) {
+function saveDwg(win, dxfText, ver) {
   return new Promise(async (resolve) => {
     const bin = dxf2dwgPath();
     if (!fs.existsSync(bin)) {
@@ -31,7 +31,10 @@ function saveDwg(win, dxfText) {
     const tmp = path.join(os.tmpdir(), 'rezzig-cad-export-' + Date.now() + '.dxf');
     try {
       fs.writeFileSync(tmp, dxfText, 'utf8');
-      execFile(bin, ['-y', '-o', r.filePath, tmp], (err, stdout, stderr) => {
+      const args = ['-y', '-o', r.filePath];
+      if (ver && /^r(2000|2004|2007|2010|2013|2018)$/.test(ver)) args.push('--as', ver);
+      args.push(tmp);
+      execFile(bin, args, (err, stdout, stderr) => {
         fs.unlink(tmp, () => {});
         if (err) resolve({ error: 'dxf2dwg failed: ' + (stderr || err.message) });
         else resolve({ ok: true, path: r.filePath });
@@ -110,7 +113,7 @@ function createWindow() {
 }
 
 ipcMain.handle('open-file', (e) => openInto(BrowserWindow.fromWebContents(e.sender)));
-ipcMain.handle('save-dwg', (e, dxfText) => saveDwg(BrowserWindow.fromWebContents(e.sender), dxfText));
+ipcMain.handle('save-dwg', (e, dxfText, ver) => saveDwg(BrowserWindow.fromWebContents(e.sender), dxfText, ver));
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
