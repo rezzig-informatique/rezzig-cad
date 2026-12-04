@@ -454,6 +454,28 @@ check('CRLF line endings parse identically', doc3.entities.length === doc.entiti
 const doc4 = DXF.parse('junk\n0\nEOF\n');
 check('garbage file does not crash', !!doc4 && doc4.entities.length === 0);
 
-fs.writeFileSync('/downloads/rezzig-cad/sample-test.dxf', sample);
+// flatten: inserts explode into block entities
+const fdoc = DXF.flatten(doc);
+check('flatten removes inserts', !fdoc.entities.some(e => e.type === 'insert'));
+check('flatten keeps model entities', fdoc.entities.some(e => e.type === 'polyline'));
+check('flatten emits block contents', fdoc.entities.length > doc.entities.length);
+
+// flatten: scaled insert scales block geometry
+const fdoc2 = DXF.flatten({ layers: {}, header: {}, entities: [{ type: 'insert', name: 'B', x: 10, y: 20, sx: 2, sy: 2, rot: 0 }],
+  blocks: { B: { name: 'B', bx: 0, by: 0, entities: [{ type: 'line', x1: 0, y1: 0, x2: 5, y2: 0, layer: '0' }] } } });
+check('flatten applies insert scale+offset', (() => {
+  const l = fdoc2.entities.find(e => e.type === 'line');
+  return !!l && Math.abs(l.x2 - 20) < 1e-9 && Math.abs(l.y1 - 20) < 1e-9;
+})());
+
+// hatch edge loops convert to polyline loops on write
+const hdoc = { layers: {}, blocks: {}, header: {}, entities: [{ type: 'hatch', layer: '0', solid: true, pattern: 'SOLID',
+  loops: [{ poly: false, closed: true, pts: [], bulges: [], edges: [
+    { t: 1, ccw: true, x: 0, y: 0, x2: 10, y2: 0 }, { t: 1, ccw: true, x: 10, y: 0, x2: 10, y2: 10 },
+    { t: 1, ccw: true, x: 10, y: 10, x2: 0, y2: 10 }, { t: 1, ccw: true, x: 0, y: 10, x2: 0, y2: 0 }] }] }] };
+const hrt = DXF.parse(DXF.write(hdoc));
+check('hatch edge loops survive write', hrt.entities.some(e => e.type === 'hatch' && e.loops.length === 1));
+
+fs.writeFileSync('/tmp/sample-test.dxf', sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);
