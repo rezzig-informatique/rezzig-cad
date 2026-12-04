@@ -62,6 +62,50 @@ window.addEventListener('load', function(){
     if (window.__getSel() === 0) throw new Error('window select empty');
     T.start([{clientX:r.left+5,clientY:r.top+5}]); T.end([]); /* click empty clears */
   });
+  /* ---- v0.8 editing tests ---- */
+  t('grips stretch line endpoint', function(){
+    var e = null;
+    for (var i = 0; i < doc.entities.length; i++) if (doc.entities[i].type === 'line') { e = doc.entities[i]; break; }
+    if (!e) throw new Error('no line');
+    var gs = window.__gripsOf(e);
+    if (gs.length !== 3) throw new Error('line grips '+gs.length);
+    var ox = e.x1, oy = e.y1;
+    gs[0].set(ox + 5, oy + 7);
+    if (e.x1 !== ox + 5 || e.y1 !== oy + 7) throw new Error('grip set');
+    gs[0].set(ox, oy);
+  });
+  t('join merges connected lines', function(){
+    doc.entities.push({type:'line',layer:'0',x1:0,y1:0,x2:10,y2:0});
+    doc.entities.push({type:'line',layer:'0',x1:10,y1:0,x2:10,y2:10});
+    var n = window.__joinEntities(doc.entities.length - 1);
+    if (n !== 2) throw new Error('joined '+n);
+    var pl = doc.entities[doc.entities.length - 1];
+    if (pl.type !== 'polyline' || pl.points.length !== 3 || pl.closed) throw new Error('bad polyline');
+  });
+  t('break splits line', function(){
+    var parts = window.__breakAtPoint({type:'line',layer:'0',x1:0,y1:0,x2:10,y2:0}, [5,0]);
+    if (!parts || parts.length !== 2 || parts[0].x2 !== 5 || parts[1].x1 !== 5) throw new Error('break');
+  });
+  t('divide/measure points', function(){
+    var fp = window.__flatEntity({type:'line',layer:'0',x1:0,y1:0,x2:10,y2:0});
+    var d = window.__pointsAlong(fp, 5, 0);
+    if (d.length !== 4 || Math.abs(d[0][0]-2) > 1e-6) throw new Error('divide');
+    var m = window.__pointsAlong(fp, 0, 4);
+    if (m.length !== 2 || Math.abs(m[1][0]-8) > 1e-6) throw new Error('measure');
+  });
+  t('revolve makes faces', function(){
+    var pl = {type:'polyline',layer:'0',points:[[1,0],[2,0],[2,2],[1,2],[1,0]],bulges:[0,0,0,0],closed:true};
+    var fs = window.__revolveEntity(pl, [0,0], [0,5], Math.PI*2, 8);
+    if (fs.length !== 40) throw new Error('faces '+fs.length);
+    if (fs[0].pts.length !== 4 || fs[0].pts[0].length !== 3) throw new Error('face shape');
+  });
+  t('polar snaps to 45deg', function(){
+    window.__setPolar(true);
+    var p = window.__applyPolarFrom([10,0],[11,0.9]);
+    var ang = Math.atan2(p[1]-0, p[0]-10)*180/Math.PI;
+    if (Math.abs(ang - 45) > 1e-6) throw new Error('polar ang '+ang);
+    window.__setPolar(false);
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });
