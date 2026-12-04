@@ -12,6 +12,7 @@ jobs:
   build:
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - electron: '22.3.27'   # last version supporting Windows 7/8 (Chromium 108)
@@ -42,8 +43,10 @@ jobs:
           git clone --depth 1 https://github.com/LibreDWG/libredwg.git
           cd libredwg
           ./autogen.sh
-          ./configure --disable-bindings --disable-trace
-          make -j2 -C src CFLAGS='-g -O0 -Wno-error'
+          # --disable-shared: static link => no libtool lt-* wrapper exes (they fail to
+          # compile on mingw gcc14: _spawnv implicit declaration) and self-contained tools
+          ./configure --disable-shared --disable-bindings --disable-trace CFLAGS='-g -O0 -Wno-error -Wno-implicit-function-declaration'
+          make -j2 -C src CFLAGS='-g -O0 -Wno-error -Wno-implicit-function-declaration'
           make -j2 -C programs CFLAGS='-g -O0 -Wno-error -Wno-implicit-function-declaration'
           ls programs/dwg2dxf.exe programs/dxf2dwg.exe
           mkdir -p ../bin
@@ -66,12 +69,12 @@ jobs:
       - name: Install and build portable exe
         run: |
           npm install --no-save electron@${{ matrix.electron }} electron-builder@24
-          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.13.0-${{ matrix.suffix }}.exe
+          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.15.0-${{ matrix.suffix }}.exe
 
       - name: Checksums
         run: |
           cd dist
-          sha256sum RezzigCAD-0.13.0-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
+          sha256sum RezzigCAD-0.15.0-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
 
       - uses: actions/upload-artifact@v4
         with:
