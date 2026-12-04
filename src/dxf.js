@@ -1,6 +1,7 @@
 /* RezzigCAD - dxf.js
    ASCII DXF parser and writer. Written from scratch (MIT).
-   Reads:  LINE, LWPOLYLINE, POLYLINE/VERTEX (with bulges), CIRCLE, ARC,
+   Reads:  LINE, LWPOLYLINE, POLYLINE/VERTEX (with bulges; polyface and M x N polygon
+           meshes become 3DFACE entities), MESH (subdivision mesh -> 3DFACE), CIRCLE, ARC,
            ELLIPSE, TEXT, MTEXT, POINT, SOLID/TRACE, SPLINE (approximated as
            a polyline through its control points), INSERT (with BLOCKS),
            LAYER tables. Paper-space entities are skipped and counted.
@@ -133,9 +134,11 @@ function parseEntity(pairs, i) {
     return [e, i, null];
   }
   if (name === 'POLYLINE') {
-    let closed = false, layer = '0', color, lt, lw, pap;
+    let closed = false, layer = '0', color, lt, lw, pap, pflags = 0, pm = 0, pn = 0;
     while (i < pairs.length && pairs[i][0] !== 0) {
-      if (pairs[i][0] === 70) closed = (parseInt(pairs[i][1]) & 1) === 1;
+      if (pairs[i][0] === 70) { pflags = parseInt(pairs[i][1]) || 0; closed = (pflags & 1) === 1; }
+      else if (pairs[i][0] === 71) pm = parseInt(pairs[i][1]) || 0;
+      else if (pairs[i][0] === 72) pn = parseInt(pairs[i][1]) || 0;
       else if (pairs[i][0] === 8) layer = pairs[i][1];
       else if (pairs[i][0] === 62) color = parseInt(pairs[i][1]);
       else if (pairs[i][0] === 6 && pairs[i][1].toUpperCase() !== 'BYLAYER') lt = pairs[i][1].toUpperCase();
@@ -143,21 +146,57 @@ function parseEntity(pairs, i) {
       else if (pairs[i][0] === 67 && pairs[i][1] === '1') pap = true;
       i++;
     }
-    const pts = [], bulges = [];
+    const pts = [], bulges = [], verts3 = [];
     while (i < pairs.length && pairs[i][0] === 0 && pairs[i][1] === 'VERTEX') {
       i++;
-      let x = 0, y = 0, b = 0;
+      let x = 0, y = 0, z = 0, b = 0, vf = 0, i1 = 0, i2 = 0, i3 = 0, i4 = 0;
       while (i < pairs.length && pairs[i][0] !== 0) {
         if (pairs[i][0] === 10) x = num(pairs[i][1]);
         else if (pairs[i][0] === 20) y = num(pairs[i][1]);
+        else if (pairs[i][0] === 30) z = num(pairs[i][1]);
         else if (pairs[i][0] === 42) b = num(pairs[i][1]);
+        else if (pairs[i][0] === 70) vf = parseInt(pairs[i][1]) || 0;
+        else if (pairs[i][0] === 71) i1 = parseInt(pairs[i][1]) || 0;
+        else if (pairs[i][0] === 72) i2 = parseInt(pairs[i][1]) || 0;
+        else if (pairs[i][0] === 73) i3 = parseInt(pairs[i][1]) || 0;
+        else if (pairs[i][0] === 74) i4 = parseInt(pairs[i][1]) || 0;
         i++;
       }
-      pts.push([x, y]); bulges.push(b);
+      pts.push([x, y]); bulges.push(b); verts3.push({ x: x, y: y, z: z, vf: vf, i1: i1, i2: i2, i3: i3, i4: i4 });
     }
     if (i < pairs.length && pairs[i][0] === 0 && pairs[i][1] === 'SEQEND') {
       i++;
       while (i < pairs.length && pairs[i][0] !== 0) i++;
+    }
+    const mkFace = fpts => {
+      const fe = { type: 'face', pts: fpts, layer: layer };
+      if (color !== undefined && color !== 256) fe.color = color;
+      if (pap) fe.paper = true;
+      return fe;
+    };
+    if (pflags & 64) { /* polyface mesh */
+      const vs = [], frs = [];
+      verts3.forEach(v => { if ((v.vf & 128) && (v.i1 || v.i2 || v.i3 || v.i4)) frs.push(v); else vs.push(v); });
+      const faces = [];
+      frs.forEach(fr => {
+        const idx = [fr.i1, fr.i2, fr.i3, fr.i4].map(n => Math.abs(n)).filter(n => n >= 1 && n <= vs.length);
+        const fpts = idx.map(n => [vs[n - 1].x, vs[n - 1].y, vs[n - 1].z]);
+        if (fpts.length >= 3) faces.push(mkFace(fpts));
+      });
+      if (!faces.length) return [null, i, null];
+      return [{ type: '__batch', list: faces }, i, null];
+    }
+    if ((pflags & 16) && pm >= 2 && pn >= 2 && verts3.length >= pm * pn) { /* polygon mesh M x N */
+      const faces = [];
+      const mMax = (pflags & 1) ? pm : pm - 1, nMax = (pflags & 32) ? pn : pn - 1;
+      for (let m = 0; m < mMax; m++)
+        for (let n = 0; n < nMax; n++) {
+          const m2 = (m + 1) % pm, n2 = (n + 1) % pn;
+          const q = [verts3[m * pn + n], verts3[m2 * pn + n], verts3[m2 * pn + n2], verts3[m * pn + n2]];
+          faces.push(mkFace(q.map(v => [v.x, v.y, v.z])));
+        }
+      if (!faces.length) return [null, i, null];
+      return [{ type: '__batch', list: faces }, i, null];
     }
     if (pts.length < 2) return [null, i, null];
     const e = { type: 'polyline', points: pts, bulges: bulges, closed: closed, layer: layer };
@@ -166,6 +205,44 @@ function parseEntity(pairs, i) {
     if (lw !== undefined) e.linewt = lw;
     if (pap) e.paper = true;
     return [e, i, null];
+  }
+  if (name === 'MESH') { /* subdivision mesh -> faces (0-based face list) */
+    let layer = '0', color, pap;
+    const vs = [], fvals = [];
+    let stage = 0, vleft = 0, fleft = 0, cur = [];
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) { layer = v; i++; continue; }
+      if (c === 62) { color = parseInt(v); i++; continue; }
+      if (c === 67 && v === '1') { pap = true; i++; continue; }
+      if (c === 91 && stage === 0) { stage = 1; vleft = (parseInt(v) || 0) * 3; i++; continue; }
+      if (c === 92 && stage <= 1) { stage = 2; fleft = parseInt(v) || 0; i++; continue; }
+      if (stage === 1 && vleft > 0 && (c === 10 || c === 20 || c === 30)) {
+        cur.push(num(v)); vleft--;
+        if (cur.length === 3) { vs.push(cur); cur = []; }
+        i++; continue;
+      }
+      if (stage === 2 && fleft > 0 && c === 90) { fvals.push(parseInt(v) || 0); fleft--; i++; continue; }
+      i++;
+    }
+    const mk = fpts => {
+      const fe = { type: 'face', pts: fpts, layer: layer };
+      if (color !== undefined && color !== 256) fe.color = color;
+      if (pap) fe.paper = true;
+      return fe;
+    };
+    const faces = [];
+    let k = 0;
+    while (k < fvals.length) {
+      const n = fvals[k++];
+      if (n < 3 || k + n > fvals.length) break;
+      const fpts = fvals.slice(k, k + n).filter(ix => ix >= 0 && ix < vs.length).map(ix => vs[ix]);
+      k += n;
+      if (fpts.length === 3 || fpts.length === 4) faces.push(mk(fpts));
+      else if (fpts.length > 4) for (let j = 1; j + 1 < fpts.length; j++) faces.push(mk([fpts[0], fpts[j], fpts[j + 1]]));
+    }
+    if (!faces.length) return [null, i, 'MESH'];
+    return [{ type: '__batch', list: faces }, i, null];
   }
   if (name === 'MLINE') {
     /* approximation: centerline + two offset lines at +/- scale/2 */
@@ -274,7 +351,7 @@ function parseEntity(pairs, i) {
   const has = k => map[k] !== undefined;
   let e = null;
   switch (name) {
-    case 'LINE': e = { type: 'line', x1: f(10), y1: f(20), x2: f(11), y2: f(21) }; break;
+    case 'LINE': e = { type: 'line', x1: f(10), y1: f(20), z1: f(30), x2: f(11), y2: f(21), z2: f(31) }; break;
     case 'CIRCLE': e = { type: 'circle', cx: f(10), cy: f(20), r: Math.abs(f(40)) }; break;
     case 'ARC': e = { type: 'arc', cx: f(10), cy: f(20), r: Math.abs(f(40)), a0: f(50) * Math.PI / 180, a1: f(51) * Math.PI / 180 }; break;
     case 'LWPOLYLINE': {
@@ -400,7 +477,10 @@ function parseBlocks(pairs, i, doc) {
       const blk = { name: bname, bx: bx, by: by, entities: [] };
       while (i < pairs.length && pairs[i][0] === 0 && pairs[i][1] !== 'ENDBLK' && pairs[i][1] !== 'ENDSEC') {
         const pr = parseEntity(pairs, i);
-        if (pr[0]) blk.entities.push(pr[0]);
+        if (pr[0]) {
+          if (pr[0].type === '__batch') pr[0].list.forEach(en => blk.entities.push(en));
+          else blk.entities.push(pr[0]);
+        }
         i = pr[1];
       }
       if (i < pairs.length && pairs[i][1] === 'ENDBLK') {
@@ -453,7 +533,8 @@ function parse(text) {
             if (pairs[i][0] === 0) {
               const pr = parseEntity(pairs, i);
               if (pr[0]) {
-                if (pr[0].paper) { doc.paper++; doc.paperEntities.push(pr[0]); }
+                if (pr[0].type === '__batch') pr[0].list.forEach(en => { if (en.paper) { doc.paper++; doc.paperEntities.push(en); } else doc.entities.push(en); });
+                else if (pr[0].paper) { doc.paper++; doc.paperEntities.push(pr[0]); }
                 else doc.entities.push(pr[0]);
               }
               if (pr[2] && pr[2] !== 'SEQEND') doc.skipped[pr[2]] = (doc.skipped[pr[2]] || 0) + 1;
@@ -738,8 +819,8 @@ function writeEntity(p, e) {
   switch (e.type) {
     case 'line':
       p(0, 'LINE'); p(8, lay); common();
-      p(10, fmt(e.x1)); p(20, fmt(e.y1)); p(30, '0');
-      p(11, fmt(e.x2)); p(21, fmt(e.y2)); p(31, '0');
+      p(10, fmt(e.x1)); p(20, fmt(e.y1)); p(30, fmt(e.z1 || 0));
+      p(11, fmt(e.x2)); p(21, fmt(e.y2)); p(31, fmt(e.z2 || 0));
       break;
     case 'xline': case 'ray': {
       p(0, e.type === 'xline' ? 'XLINE' : 'RAY'); p(8, lay); common();
