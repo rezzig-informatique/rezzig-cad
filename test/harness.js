@@ -360,6 +360,68 @@ window.addEventListener('load', function(){
     if (window.__getSel() !== 12) throw new Error('selected ' + window.__getSel() + ' != 12');
     document.getElementById('btn-3d').click();
   });
+  t('hatch: interior pick on closed rectangle', function(){
+    var n0 = doc.entities.length;
+    doc.entities.push({ type:'polyline', layer:'0', closed:true, points:[[50000,50000],[50060,50000],[50060,50030],[50000,50030]], bulges:[0,0,0,0] });
+    window.__markIndexDirty();
+    window.__setView({ scale:6, cx:50030, cy:50015 });
+    var op = window.prompt; window.prompt = function(){ return 'مصمت'; };
+    window.__setTool('hatch');
+    window.__doClick([50030, 50015]);
+    window.prompt = op; window.__setTool('select');
+    var h = doc.entities.slice(n0 + 1).filter(function(e){ return e.type==='hatch'; });
+    if (!h.length) throw new Error('no hatch created');
+    var lp = h[0].loops[0];
+    if (!lp.closed || !lp.pts || lp.pts.length < 4) throw new Error('bad loop pts=' + (lp.pts||[]).length);
+    var mnx=1e18,mxx=-1e18,mny=1e18,mxy=-1e18;
+    lp.pts.forEach(function(p){ mnx=Math.min(mnx,p[0]);mxx=Math.max(mxx,p[0]);mny=Math.min(mny,p[1]);mxy=Math.max(mxy,p[1]); });
+    var bw = mxx-mnx, bh = mxy-mny;
+    if (Math.abs(bw-60) > 7 || Math.abs(bh-30) > 7) throw new Error('bbox '+bw.toFixed(1)+'x'+bh.toFixed(1));
+    if (!h[0].solid) throw new Error('not solid');
+  });
+  t('hatch: interior pick on circle + unbounded rejected', function(){
+    var n0 = doc.entities.length;
+    doc.entities.push({ type:'circle', layer:'0', cx:50200, cy:50015, r:10 });
+    window.__markIndexDirty();
+    window.__setView({ scale:6, cx:50200, cy:50015 });
+    var op = window.prompt; window.prompt = function(){ return 'ANSI31'; };
+    window.__setTool('hatch');
+    window.__doClick([50200, 50015]);
+    var h = doc.entities.slice(n0 + 1).filter(function(e){ return e.type==='hatch'; });
+    if (!h.length) { window.prompt = op; throw new Error('no hatch in circle'); }
+    var lp = h[0].loops[0];
+    if (lp.pts.length < 8) throw new Error('circle loop pts=' + lp.pts.length);
+    var area = 0;
+    for (var i=0;i<lp.pts.length;i++){ var a=lp.pts[i], b=lp.pts[(i+1)%lp.pts.length]; area += a[0]*b[1]-b[0]*a[1]; }
+    area = Math.abs(area)/2;
+    if (Math.abs(area - Math.PI*10*10) > 0.25*Math.PI*10*10) throw new Error('area '+area.toFixed(0));
+    if (h[0].solid) throw new Error('should be pattern');
+    /* unbounded click: no new hatch */
+    var n1 = doc.entities.length;
+    window.__doClick([50390, 50015]);
+    window.prompt = op; window.__setTool('select');
+    if (doc.entities.length !== n1) throw new Error('unbounded click created entity');
+  });
+  t('transforms keep z of 3D faces (rotate/mirror/scale regression)', function(){
+    var f = { type:'face', layer:'0', pts:[[60000,60000,0],[60040,60000,30],[60040,60020,30],[60000,60020,0]] };
+    window.__rotateEntity(f, 60000, 60000, Math.PI / 2);
+    if (f.pts[1].length !== 3 || Math.abs(f.pts[1][2] - 30) > 1e-9) throw new Error('rotate dropped z: ' + f.pts[1]);
+    if (Math.abs(f.pts[1][0] - 60000) > 1e-6 || Math.abs(f.pts[1][1] - 60040) > 1e-6) throw new Error('rotate xy wrong: ' + f.pts[1]);
+    var g = { type:'face', layer:'0', pts:[[0,0,5],[10,0,15],[10,10,15],[0,10,5]] };
+    window.__mirrorEntity(g, -100, 0, 100, 0);
+    if (g.pts[2].length !== 3 || g.pts[2][2] !== 15) throw new Error('mirror dropped z: ' + g.pts[2]);
+    if (g.pts[2][0] !== 10 || Math.abs(g.pts[2][1] + 10) > 1e-9) throw new Error('mirror xy wrong: ' + g.pts[2]);
+    var s2 = { type:'face', layer:'0', pts:[[1,1,7],[2,1,7],[2,2,7]] };
+    window.__scaleEntity(s2, 0, 0, 3);
+    if (s2.pts[2].length !== 3 || s2.pts[2][2] !== 7) throw new Error('scale dropped z: ' + s2.pts[2]);
+    if (s2.pts[2][0] !== 6 || s2.pts[2][1] !== 6) throw new Error('scale xy wrong: ' + s2.pts[2]);
+    var gr = { type:'face', layer:'0', pts:[[0,0,5],[10,0,15],[10,10,15],[0,10,5]] };
+    var grips = window.__gripsOf(gr);
+    if (!grips || !grips.length) throw new Error('no grips for face');
+    grips[1].set(11, 1);
+    if (gr.pts[1].length !== 3 || gr.pts[1][2] !== 15) throw new Error('grip drag dropped z: ' + gr.pts[1]);
+    if (gr.pts[1][0] !== 11 || gr.pts[1][1] !== 1) throw new Error('grip xy wrong: ' + gr.pts[1]);
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });
