@@ -6,7 +6,9 @@ root = pathlib.Path(__file__).parent
 html = (root / 'src' / 'index.html').read_text(encoding='utf-8')
 dxf = (root / 'src' / 'dxf.js').read_text(encoding='utf-8')
 app = (root / 'src' / 'app.js').read_text(encoding='utf-8')
+wgl = (root / 'src' / 'webgl3d.js').read_text(encoding='utf-8')
 html = html.replace('<script src="dxf.js"></script>', '<script>\n' + dxf + '\n</script>')
+html = html.replace('<script src="webgl3d.js"></script>', '<script>\n' + wgl + '\n</script>')
 html = html.replace('<script src="app.js"></script>', '<script>\n' + app + '\n</script>')
 out = root / 'dist' / 'rezzig-cad.html'
 out.parent.mkdir(exist_ok=True)
