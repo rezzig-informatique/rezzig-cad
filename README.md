@@ -7,7 +7,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
 | | |
 |---|---|
-| ![RezzigCAD v0.19 — 3D WebGL](docs/screenshots/app-v0.19.0.png) | ![RezzigCAD على ويندوز / on Windows](docs/screenshots/desktop.png) |
+| ![RezzigCAD v0.22 — 3D WebGL](docs/screenshots/app-v0.22.0.png) | ![RezzigCAD على ويندوز / on Windows](docs/screenshots/desktop.png) |
 | ![شريط الأدوات العربي / Arabic toolbar](docs/screenshots/tools.png) | ![المقابض الزرقاء للتعديل / Blue grips editing](docs/screenshots/grips.png) |
 
 ## المميزات | Features
@@ -39,7 +39,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **أداء**: فهرس مكاني يُسرّع التحديد والتقاط النقاط على الرسومات الكبيرة، مع إخفاء العناصر خارج نافذة العرض.
 - أدوات تعديل: تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة (مستطيلة/دائرية)، إزاحة، تقويس، قص، تمديد، حذف، مطابقة خصائص، تراجع/إعادة، تنظيف (PURGE).
 - بلوكات (إنشاء/إدراج)، **مرفقات خارجية (XREF)** بعرض شبحي ودمج كبلوك، أبعاد (طولي ونصف قطر)، هاشور (مصمت وأنماط)، قياس مسافة ومساحة.
-- **بثق 3D** للأشكال المغلقة، **صندوق (BOX)** و**أسطوانة (CYLINDER)** كمجسّمات، و**عرض ثلاثي الأبعاد مُظلَّل WebGL** (مدار بالسحب، تحريك بـ Shift+سحب، تكبير بالعجلة/القرص، إضاءة اتجاهية وإخفاء أسطح)، مع رجوع تلقائي لمعاينة أيزومترية 2D على الأجهزة بلا WebGL.
+- **بثق 3D** للأشكال المغلقة، مجسّمات جاهزة: **صندوق (BOX)** و**أسطوانة (CYLINDER)** و**كرة (SPHERE)** و**مخروط (CONE)** و**طارة (TORUS)** كأوجه 3DFACE قابلة للتصدير، عمليات **اتحاد/طرح/تقاطع (UNION/SUBTRACT/INTERSECT)** بين المجسّمات بخوارزمية BSP-CSG، و**عرض ثلاثي الأبعاد مُظلَّل WebGL** مع تحديد المجسّمات بالنقر داخل العرض 3D (مدار بالسحب، تحريك بـ Shift+سحب، تكبير بالعجلة/القرص، إضاءة اتجاهية وإخفاء أسطح)، مع رجوع تلقائي لمعاينة أيزومترية 2D على الأجهزة بلا WebGL.
 - طباعة/تصدير PDF بحوار طباعة (مقاس الورقة، الاتجاه، المقياس 1:1 إلى 1:100، أحادي/ألوان).
 - إدارة طبقات: لون، نوع خط، سماكة خط، إظهار/إخفاء، إعادة تسمية.
 - الكيانات المدعومة: خطوط، متعدد خطوط (مع الأقواس/bulges)، دوائر، أقواس، قطوع ناقصة، نصوص (عربية وأجنبية)، MTEXT، نقاط، SOLID/TRACE، 3DFACE، بلوكات INSERT متداخلة مع نصوص ATTRIB، أبعاد DIMENSION (عرض)، هاشور HATCH (مصمت وأنماط خطوط)، خطوط إنشاء XLINE/RAY، الطبقات بألوانها وحالتها.
@@ -54,7 +54,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - Draw: line, polyline (with arcs), rectangle, regular polygon, circle, arc, ellipse, point, text, **multiline text (MTEXT)**.
 - Modify: move, copy, rotate, mirror, scale, array (rect/polar), offset, fillet, trim, extend, erase, match properties, undo/redo, purge.
 - Blocks (create/insert), **external references (XREF)** with ghost display and bind-to-block, dimensions (aligned + radius), hatch (solid + patterns), distance/area inquiry.
-- **3D extrude** of closed shapes, **BOX** and **CYLINDER** solid primitives, and a **shaded WebGL 3D view** (drag to orbit, Shift+drag to pan, wheel/pinch zoom, directional lighting with hidden-surface removal) with an automatic 2D isometric fallback where WebGL is unavailable.
+- **3D extrude** of closed shapes, solid primitives **BOX / CYLINDER / SPHERE / CONE / TORUS** as exportable 3DFACE meshes, **UNION / SUBTRACT / INTERSECT** boolean ops between solids (BSP-CSG), and a **shaded WebGL 3D view** with click-to-select solids inside the 3D view (drag to orbit, Shift+drag to pan, wheel/pinch zoom, directional lighting with hidden-surface removal) with an automatic 2D isometric fallback where WebGL is unavailable.
 - Print/PDF dialog (paper size, orientation, scale 1:1–1:100, mono/color).
 - Layer manager: color, linetype, lineweight, on/off, rename.
 - Entities: LINE, LWPOLYLINE/POLYLINE with bulges, CIRCLE, ARC, ELLIPSE, TEXT/MTEXT, POINT, SOLID/TRACE, 3DFACE, INSERT blocks with ATTRIB, DIMENSION (display), HATCH (solid + line patterns), XLINE/RAY, layers with colors and frozen state.
@@ -84,13 +84,13 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - ملفات DWG الحديثة جداً (إصدار 2023 وما بعده) قد لا تُفتح — حدود مكتبة LibreDWG نفسها.
 - تصدير **DWG** (بإصدارات R2000 إلى R2018) متوفّر في نسخة exe عبر أداة `dxf2dwg` من LibreDWG — **تجريبي**: البلوكات تُفكَّك إلى عناصر عادية، والهاشور ذو الحدود المنحنية يُحوَّل إلى مقاطع مستقيمة دقيقة، والإصدارات الأحدث من R2000 أقل اختباراً في LibreDWG نفسها، ولا تُصدَّر أنواع العناصر المتخطّاة أصلاً. R2000 هو الأكثر توافقاً.
 - المرفقات الخارجية تُحفظ في ملف المشروع فقط؛ في DXF تُدمج أولاً بزر «دمج». المرفقات لا تُصدَّر إلى DWG.
-- عرض 3D للمعاينة فقط (مُظلَّل WebGL أو إيزومتري احتياطي) — التحرير يتم في العرض العلوي ثنائي الأبعاد، ولا تُرسم النصوص في العرض ثلاثي الأبعاد.
+- عرض 3D مُظلَّل WebGL (أو إيزومتري احتياطي) — التحرير الهندسي يتم في العرض العلوي ثنائي الأبعاد؛ في العرض 3D يمكن تحديد المجسّمات بالنقر (وحذفها بـ Del) فقط، ولا تُرسم النصوص فيه.
 - نصف قطر المحور الثاني للقطع الناقص يُقدَّر من نقطة ثالثة (مسافة عمودية عن المحور الأول).
 - كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وACAD_TABLE يُستورد كتقريب (شبكة خطوط + نصوص الخلايا) ويُصدَّر كعناصر عادية، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
 - Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported.
 - XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
 - MULTILEADER imports as a polyline+text approximation and is not written back as MULTILEADER.
-- The 3D view (shaded WebGL, or a 2D isometric fallback) is a preview; editing happens in the 2D top view. Texts are not drawn in the 3D view.
+- The 3D view (shaded WebGL, or a 2D isometric fallback) supports click-to-select solids (and Del to delete); geometry editing happens in the 2D top view. Texts are not drawn in the 3D view.
 - Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
 - Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, MULTILEADER, LIGHT, paper-space VIEWPORTs; ACAD_TABLE imports as a grid+texts approximation and exports as plain entities; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
 
