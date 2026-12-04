@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>RezzigCAD — رزيق كاد</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; background: #101216; color: #e6e6e6;
@@ -36,7 +36,8 @@
   #add-layer { width: 100%; margin-top: 6px; background: #262b36; color: #e6e6e6;
     border: 1px dashed #343a47; border-radius: 6px; padding: 6px; cursor: pointer; font-family: inherit; }
   #cv-wrap { flex: 1; position: relative; min-width: 0; }
-  #cv { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #cv { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+  #btn-side { display: none; }
   #status { padding: 4px 10px; font-size: 12px; color: #9ab; background: #1d2129;
     display: flex; justify-content: space-between; align-items: center; }
   #status .st-btn { background: #262b36; color: #aab; border: 1px solid #343a47; border-radius: 4px;
@@ -64,6 +65,26 @@
   #cmdprompt { font-size: 12px; color: #9ab; flex: none; }
   #cmd { flex: 1; background: #101216; color: #e6e6e6; border: 1px solid #343a47; border-radius: 6px;
     padding: 5px 8px; font-size: 13px; font-family: inherit; direction: ltr; text-align: left; }
+  /* small screens / touch: bigger targets, side panel becomes an overlay */
+  @media (max-width: 760px) {
+    #toolbar { gap: 6px; padding: 6px; max-height: 42%; overflow-y: auto; flex: none; }
+    #toolbar button { padding: 10px 12px; font-size: 15px; }
+    #toolbar .sep { display: none; }
+    #brand { font-size: 13px; margin-left: 4px; }
+    #toolbar input[type=number] { font-size: 15px; padding: 6px; }
+    #btn-side { display: inline-block; }
+    #main { position: relative; }
+    #side { position: absolute; top: 0; bottom: 0; right: 0; width: 78%; max-width: 300px;
+      z-index: 30; display: none; box-shadow: -6px 0 18px rgba(0,0,0,.6); }
+    #side.open { display: flex; }
+    .layer-row { padding: 9px 8px; font-size: 14px; }
+    #space-tabs button { padding: 8px 14px; font-size: 13px; }
+    #cmd { font-size: 16px; padding: 8px; }
+    #status { font-size: 11px; flex-wrap: wrap; }
+    #status .st-btn { font-size: 12px; padding: 4px 10px; }
+    #hint { display: none; }
+    #toast { right: 10px; left: 10px; max-width: none; }
+  }
 </style>
 </head>
 <body>
@@ -130,6 +151,7 @@
     <span class="sep"></span>
     <label>ارتفاع النص <input type="number" id="text-h" value="2.5" step="0.5" min="0.1"></label>
     <label>مقياس الخطوط <input type="number" id="ltscale" value="1" step="0.5" min="0.05" style="width:56px"></label>
+    <button id="btn-side" title="إظهار/إخفاء لوحة الطبقات والخصائص">الطبقات</button>
   </div>
   <div id="main">
     <div id="cv-wrap">

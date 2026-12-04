@@ -20,6 +20,7 @@ function layouts() { if (!doc.layouts) doc.layouts = [{ name: 'الورقة 1', 
 let activeLayout = 0;
 let view3d = false;
 let view3dAng = { az: -Math.PI / 4, el: Math.atan(1 / Math.sqrt(2)) };
+let view3dZoom = 1;
 let orbit = null;
 let insertBlock = null;
 let lastPoint = null;
@@ -497,7 +498,7 @@ function drawIso() {
     (it.pts || [it.p]).forEach(p => { mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mny = Math.min(mny, p[1]); mxy = Math.max(mxy, p[1]); });
   });
   if (mnx > mxx) return;
-  const sc = Math.min(cv.width / (mxx - mnx || 1), cv.height / (mxy - mny || 1)) * 0.9;
+  const sc = Math.min(cv.width / (mxx - mnx || 1), cv.height / (mxy - mny || 1)) * 0.9 * view3dZoom;
   const ox = (cv.width - (mxx - mnx) * sc) / 2 - mnx * sc, oy = (cv.height - (mxy - mny) * sc) / 2 - mny * sc;
   ctx.setTransform(sc, 0, 0, sc, ox, oy);
   ctx.lineWidth = 1 / sc;
@@ -1658,8 +1659,7 @@ canvas.addEventListener('mousemove', ev => {
   snapPt = findSnap(wx, wy);
   draw();
 });
-window.addEventListener('mouseup', () => {
-  drag = null; orbit = null;
+function finishSelBox() {
   if (selBox) {
     const x0 = Math.min(selBox.x0, selBox.x1), x1 = Math.max(selBox.x0, selBox.x1);
     const y0 = Math.min(selBox.y0, selBox.y1), y1 = Math.max(selBox.y0, selBox.y1);
@@ -1680,8 +1680,112 @@ window.addEventListener('mouseup', () => {
     selBox = null;
     draw();
   }
+}
+window.addEventListener('mouseup', () => {
+  drag = null; orbit = null;
+  finishSelBox();
 });
 canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+
+/* ---------- touch events ----------
+   1 finger: tap = click (draw / pick), drag = window select / pan tool / 3D orbit.
+   2 fingers: pinch zoom + pan (2D), pinch zoom (3D).
+   long-press: finish chain (right-click equivalent). double-tap (select tool): fit. */
+const touchState = { mode: null, sx: 0, sy: 0, moved: false, longFired: false, lastTap: 0, longTimer: null, pinch: null };
+function tsPos(t) { const r = canvas.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; }
+function pinchInfo(tl) {
+  const a = tsPos(tl[0]), b = tsPos(tl[1]);
+  return { cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, d: Math.hypot(b[0] - a[0], b[1] - a[1]) };
+}
+function tStart(touches) {
+  if (touches.length >= 2) {
+    clearTimeout(touchState.longTimer);
+    if (selBox) { selBox = null; draw(); }
+    drag = null; orbit = null;
+    touchState.mode = 'pinch';
+    const pi = pinchInfo(touches);
+    touchState.pinch = { d: pi.d || 1, cx: pi.cx, cy: pi.cy, scale: view.scale, ox: view.ox, oy: view.oy, zoom3d: view3dZoom };
+    return;
+  }
+  touchState.mode = 'one'; touchState.moved = false; touchState.longFired = false;
+  const [sx, sy] = tsPos(touches[0]);
+  touchState.sx = sx; touchState.sy = sy;
+  mouse.sx = sx; mouse.sy = sy;
+  const [wx, wy] = s2w(sx, sy);
+  mouse.wx = wx; mouse.wy = wy;
+  snapPt = findSnap(wx, wy);
+  if (view3d) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; }
+  else if (tool === 'pan') { drag = { sx: sx, sy: sy, ox: view.ox, oy: view.oy }; }
+  else onClick(wx, wy);
+  touchState.longTimer = setTimeout(() => {
+    if (touchState.mode === 'one' && !touchState.moved) { touchState.longFired = true; finishChain(); }
+  }, 550);
+  draw();
+}
+function tMove(touches) {
+  if (touchState.mode === 'pinch' && touches.length >= 2) {
+    const pi = pinchInfo(touches), st = touchState.pinch;
+    if (view3d) {
+      view3dZoom = Math.max(0.1, Math.min(20, st.zoom3d * (pi.d / st.d)));
+      drawIso();
+    } else {
+      const k = pi.d / st.d;
+      const wx0 = (st.cx - st.ox) / st.scale, wy0 = (st.oy - st.cy) / st.scale;
+      view.scale = st.scale * k;
+      view.ox = pi.cx - wx0 * view.scale;
+      view.oy = pi.cy + wy0 * view.scale;
+      draw();
+    }
+    return;
+  }
+  if (touchState.mode === 'one' && touches.length === 1) {
+    const [sx, sy] = tsPos(touches[0]);
+    if (Math.hypot(sx - touchState.sx, sy - touchState.sy) > 8) { touchState.moved = true; clearTimeout(touchState.longTimer); }
+    mouse.sx = sx; mouse.sy = sy;
+    const [wx, wy] = s2w(sx, sy);
+    mouse.wx = wx; mouse.wy = wy;
+    if (selBox) { selBox.x1 = wx; selBox.y1 = wy; }
+    if (orbit) {
+      view3dAng.az = orbit.az + (sx - orbit.sx) * 0.01;
+      view3dAng.el = Math.max(-1.4, Math.min(1.4, orbit.el + (sy - orbit.sy) * 0.01));
+      drawIso();
+      return;
+    }
+    if (drag) {
+      view.ox = drag.ox + (sx - drag.sx);
+      view.oy = drag.oy + (sy - drag.sy);
+    }
+    snapPt = findSnap(wx, wy);
+    draw();
+  }
+}
+function tEnd(touches) {
+  clearTimeout(touchState.longTimer);
+  if (touchState.mode === 'pinch') {
+    if (touches.length === 0) { touchState.mode = null; touchState.pinch = null; }
+    return;
+  }
+  if (touchState.mode === 'one' && touches.length === 0) {
+    const prevSel = sel;
+    drag = null; orbit = null;
+    finishSelBox();
+    if (!touchState.moved && !touchState.longFired && tool === 'select') {
+      const now = Date.now();
+      if (now - touchState.lastTap < 350) { sel = prevSel; refreshProps(); fit(); }
+      touchState.lastTap = now;
+    }
+    touchState.mode = null;
+  }
+}
+canvas.addEventListener('touchstart', ev => { ev.preventDefault(); tStart(ev.touches); }, { passive: false });
+canvas.addEventListener('touchmove', ev => { ev.preventDefault(); tMove(ev.touches); }, { passive: false });
+canvas.addEventListener('touchend', ev => { ev.preventDefault(); tEnd(ev.touches); }, { passive: false });
+canvas.addEventListener('touchcancel', () => {
+  clearTimeout(touchState.longTimer);
+  touchState.mode = null; touchState.pinch = null;
+  drag = null; orbit = null;
+  if (selBox) { selBox = null; draw(); }
+});
 canvas.addEventListener('wheel', ev => {
   ev.preventDefault();
   const [sx, sy] = evtPos(ev);
@@ -2596,6 +2700,9 @@ document.getElementById('btn-ortho').addEventListener('click', toggleOrtho);
 document.getElementById('btn-grid').addEventListener('click', toggleGrid);
 document.getElementById('btn-snap').addEventListener('click', toggleSnap);
 document.getElementById('btn-print').addEventListener('click', openPlotDialog);
+document.getElementById('btn-side').addEventListener('click', () => {
+  document.getElementById('side').classList.toggle('open');
+});
 document.getElementById('btn-3d').addEventListener('click', () => {
   view3d = !view3d;
   markToggle('btn-3d', view3d);
@@ -2631,6 +2738,9 @@ thInput.addEventListener('change', () => { textH = parseFloat(thInput.value) || 
 /* ---------- boot ---------- */
 window.RezzigCAD = { loadText: loadText, fit: fit, getDoc: () => doc, saveText: () => DXF.write(doc), setSpace: setSpace };
 window.__mirror = mirrorEntity; window.__scale = scaleEntity; window.__offset = offsetEntity; window.__dimCreate = dimCreate; window.__dimRadius = dimRadius;
+window.__touch = { start: tStart, move: tMove, end: tEnd };
+window.__getView = () => ({ scale: view.scale, ox: view.ox, oy: view.oy, zoom3d: view3dZoom });
+window.__getSel = () => sel.size;
 window.__fillet = filletLines; window.__trim = trimEntity;
 markToggle('btn-grid', true);
 markToggle('btn-snap', true);
