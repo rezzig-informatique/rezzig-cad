@@ -500,6 +500,6 @@ check('ltscale roundtrip', (() => {
   return !!l && Math.abs((l.ltscale || 0) - 2) < 1e-9;
 })());
 
-fs.writeFileSync('/tmp/sample-test.dxf', sample);
+fs.writeFileSync('/tmp/rezzig-sample-test.dxf', sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);

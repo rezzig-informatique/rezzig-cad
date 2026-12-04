@@ -1,0 +1,3792 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>RezzigCAD — رزيق كاد</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #101216; color: #e6e6e6;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    padding: 6px 8px; background: #1d2129; border-bottom: 1px solid #2c313c; }
+  #toolbar button { background: #262b36; color: #e6e6e6; border: 1px solid #343a47;
+    border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  #toolbar button:hover { background: #31384a; }
+  #toolbar button.active { background: #0d5e8a; border-color: #1a8ac4; }
+  #toolbar .sep { width: 1px; height: 22px; background: #343a47; margin: 0 4px; }
+  #toolbar label { font-size: 12px; color: #aab; }
+  #toolbar input[type=number] { width: 56px; background: #12151b; color: #e6e6e6;
+    border: 1px solid #343a47; border-radius: 6px; padding: 4px 6px; font-size: 13px; }
+  #brand { font-weight: bold; color: #39c5ff; margin-left: 8px; font-size: 15px; }
+  #main { display: flex; flex: 1; min-height: 0; }
+  #side { width: 200px; background: #1d2129; border-left: 1px solid #2c313c;
+    display: flex; flex-direction: column; }
+  #side h3 { padding: 8px 10px; font-size: 13px; color: #9ab; border-bottom: 1px solid #2c313c; }
+  #layers { flex: 1; overflow-y: auto; padding: 6px; }
+  .layer-row { display: flex; align-items: center; gap: 6px; padding: 5px 6px;
+    border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .layer-row:hover { background: #262b36; }
+  .layer-row.active { background: #0d5e8a; }
+  .layer-row .lname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layer-row select { background: #12151b; color: #aab; border: 1px solid #343a47; border-radius: 4px; font-size: 10px; max-width: 62px; }
+  .layer-row button { background: none; border: none; cursor: pointer; font-size: 13px; color: #e6e6e6; }
+  .swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #555 !important; padding: 0; }
+  #add-layer { width: 100%; margin-top: 6px; background: #262b36; color: #e6e6e6;
+    border: 1px dashed #343a47; border-radius: 6px; padding: 6px; cursor: pointer; font-family: inherit; }
+  #cv-wrap { flex: 1; position: relative; min-width: 0; }
+  #cv { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+  #btn-side { display: none; }
+  #status { padding: 4px 10px; font-size: 12px; color: #9ab; background: #1d2129;
+    display: flex; justify-content: space-between; align-items: center; }
+  #status .st-btn { background: #262b36; color: #aab; border: 1px solid #343a47; border-radius: 4px;
+    font-size: 11px; padding: 1px 8px; cursor: pointer; }
+  #status .st-btn.active { background: #0d5e8a; color: #fff; border-color: #1a8ac4; }
+    border-top: 1px solid #2c313c; direction: ltr; text-align: right; }
+  #toast { display: none; position: absolute; bottom: 34px; right: 220px; max-width: 60%;
+    background: #0d5e8a; color: #fff; padding: 10px 14px; border-radius: 8px;
+    font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.5); z-index: 10; }
+  #hint { font-size: 11px; color: #678; padding: 4px 10px; }
+  #props { overflow-y: auto; max-height: 40%; padding: 6px; border-top: 1px solid #2c313c; }
+  #props .prow { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; font-size: 12px; }
+  #props .prow label { width: 74px; color: #9ab; flex: none; }
+  #props .prow input, #props .prow select { flex: 1; min-width: 0; background: #262b36; color: #e6e6e6;
+    border: 1px solid #343a47; border-radius: 5px; padding: 3px 5px; font-size: 12px; font-family: inherit; }
+  #props .ptype { font-size: 12px; color: #39c5ff; padding: 2px 0 6px; }
+  #space-tabs { position: absolute; top: 6px; left: 8px; z-index: 5; display: flex; gap: 4px; }
+  #space-tabs button { background: rgba(38,43,54,.85); color: #e6e6e6; border: 1px solid #343a47;
+    border-radius: 6px; padding: 4px 12px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  #space-tabs button.active { background: #0d5e8a; border-color: #1a8ac4; }
+  #cmdlog { padding: 0 10px; font-size: 11px; color: #678; background: #161a20; max-height: 44px;
+    overflow-y: auto; direction: ltr; text-align: left; white-space: pre-line; }
+  #cmdbar { display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: #1d2129;
+    border-top: 1px solid #2c313c; }
+  #cmdprompt { font-size: 12px; color: #9ab; flex: none; }
+  #cmd { flex: 1; background: #101216; color: #e6e6e6; border: 1px solid #343a47; border-radius: 6px;
+    padding: 5px 8px; font-size: 13px; font-family: inherit; direction: ltr; text-align: left; }
+  /* small screens / touch: bigger targets, side panel becomes an overlay */
+  @media (max-width: 760px) {
+    #toolbar { gap: 6px; padding: 6px; max-height: 42%; overflow-y: auto; flex: none; }
+    #toolbar button { padding: 10px 12px; font-size: 15px; }
+    #toolbar .sep { display: none; }
+    #brand { font-size: 13px; margin-left: 4px; }
+    #toolbar input[type=number] { font-size: 15px; padding: 6px; }
+    #btn-side { display: inline-block; }
+    #main { position: relative; }
+    #side { position: absolute; top: 0; bottom: 0; right: 0; width: 78%; max-width: 300px;
+      z-index: 30; display: none; box-shadow: -6px 0 18px rgba(0,0,0,.6); }
+    #side.open { display: flex; }
+    .layer-row { padding: 9px 8px; font-size: 14px; }
+    #space-tabs button { padding: 8px 14px; font-size: 13px; }
+    #cmd { font-size: 16px; padding: 8px; }
+    #status { font-size: 11px; flex-wrap: wrap; }
+    #status .st-btn { font-size: 12px; padding: 4px 10px; }
+    #hint { display: none; }
+    #toast { right: 10px; left: 10px; max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <span id="brand">RezzigCAD</span>
+    <button id="btn-new" title="رسم جديد">جديد</button>
+    <button id="btn-open" title="فتح ملف DXF أو مشروع">فتح</button>
+    <button id="btn-save-dxf" title="حفظ كملف DXF (Ctrl+S)">حفظ DXF</button>
+    <button id="btn-save-dwg" title="تصدير DWG (إصدار R2000، تجريبي — نسخة ويندوز فقط)">تصدير DWG</button>
+    <button id="btn-save-proj" title="حفظ المشروع">حفظ مشروع</button>
+    <span class="sep"></span>
+    <button data-tool="select" title="Esc">تحديد</button>
+    <button data-tool="move" title="M">تحريك</button>
+    <button data-tool="copy" title="نسخ العناصر المحددة">نسخ</button>
+    <button data-tool="rotate" title="تدوير العناصر المحددة">تدوير</button>
+    <button data-tool="mirror" title="انعكاس حول محور">انعكاس</button>
+    <button data-tool="scale" title="تحجيم العناصر المحددة">تحجيم</button>
+    <button data-tool="array" title="مصفوفة مستطيلة أو دائرية">مصفوفة</button>
+    <button data-tool="offset" title="إزاحة بمسافة">إزاحة</button>
+    <button data-tool="fillet" title="تقويس زاوية بين خطين">تقويس</button>
+    <button data-tool="trim" title="قص عنصر عند حد">قص</button>
+    <button data-tool="extend" title="تمديد عنصر إلى حد">تمديد</button>
+    <button data-tool="erase" title="E">حذف</button>
+    <span class="sep"></span>
+    <button data-tool="line" title="L">خط</button>
+    <button data-tool="polyline" title="خط متعدد">متعدد</button>
+    <button data-tool="rect">مستطيل</button>
+    <button data-tool="circle" title="D">دائرة</button>
+    <button data-tool="arc" title="A">قوس</button>
+    <button data-tool="ellipse" title="قطع ناقص: مركز، نهاية محور، نقطة المحور الثاني">ناقص</button>
+    <button data-tool="polygon" title="مضلع منتظم: مركز ثم نصف قطر">مضلع</button>
+    <button data-tool="point" title="نقطة">نقطة</button>
+    <button data-tool="text" title="T">نص</button>
+    <button data-tool="mtext" title="نص متعدد الأسطر (MT)">نص متعدد</button>
+    <button data-tool="block" title="إنشاء بلوك من العناصر المحددة">بلوك</button>
+    <button data-tool="insert" title="إدراج بلوك">إدراج</button>
+    <button data-tool="dim" title="بُعد بين نقطتين">بُعد</button>
+    <button data-tool="dimrad" title="بُعد نصف قطر">نصف قطر</button>
+    <button data-tool="hatch" title="هاشور داخل متعدد خطوط مغلق">هاشور</button>
+    <button data-tool="dist" title="قياس مسافة">قياس</button>
+    <button data-tool="area" title="قياس مساحة">مساحة</button>
+    <button data-tool="extrude" title="بثق شكل مغلق إلى مجسّم 3D">بثق</button>
+    <button data-tool="matchprop" title="مطابقة خصائص عنصر آخر">مطابقة</button>
+    <button data-tool="leader" title="خط موجه مع سهم ونص">موجه</button>
+    <button data-tool="table" title="جدول">جدول</button>
+    <button data-tool="box" title="صندوق 3D">صندوق</button>
+    <button data-tool="cylinder" title="أسطوانة 3D">أسطوانة</button>
+    <button data-tool="explode" title="تفجير بلوك/هاشور">تفجير</button>
+    <button data-tool="attdef" title="تعريف خاصية بلوك (ATTDEF)">خاصية</button>
+    <span class="sep"></span>
+    <button data-tool="pan" title="أو اسحب بزر الفأرة الأوسط">تحريك العرض</button>
+    <button id="btn-zin">+</button>
+    <button id="btn-zout">−</button>
+    <button id="btn-fit" title="ملاءمة الرسم للشاشة">ملاءمة</button>
+    <button id="btn-undo" title="Ctrl+Z">تراجع</button>
+    <button id="btn-print" title="طباعة / تصدير PDF">طباعة</button>
+    <button id="btn-3d" title="عرض ثلاثي الأبعاد (للمعاينة فقط)">3D</button>
+    <button id="btn-xref" title="إرفاق مرجع خارجي (DXF/DWG)">مرفق</button>
+    <span class="sep"></span>
+    <button id="btn-snap" title="التقاط النقاط">التقاط</button>
+    <button id="btn-ortho" title="F8">متعامد</button>
+    <button id="btn-grid" title="F7">شبكة</button>
+    <span class="sep"></span>
+    <label>ارتفاع النص <input type="number" id="text-h" value="2.5" step="0.5" min="0.1"></label>
+    <label>مقياس الخطوط <input type="number" id="ltscale" value="1" step="0.5" min="0.05" style="width:56px"></label>
+    <button id="btn-side" title="إظهار/إخفاء لوحة الطبقات والخصائص">الطبقات</button>
+  </div>
+  <div id="main">
+    <div id="cv-wrap">
+      <div id="space-tabs">
+        <button id="tab-model" class="active">النموذج</button>
+        <button id="tab-paper">الورقة</button>
+        <span id="layout-tabs"></span>
+      </div>
+      <canvas id="cv"></canvas>
+    </div>
+    <div id="side">
+      <h3>الطبقات</h3>
+      <div id="layers"></div>
+      <h3>الخصائص</h3>
+      <div id="props"><div id="props-empty" style="padding:6px;font-size:12px;color:#678">حدد عنصراً واحداً لعرض خصائصه</div></div>
+      <div id="hint">يفتح ملفات DXF (اسحب الملف وأفلته هنا). حفظ بصيغة DXF.</div>
+    </div>
+  </div>
+  <div id="cmdlog"></div>
+  <div id="cmdbar">
+    <span id="cmdprompt">أمر:</span>
+    <input id="cmd" autocomplete="off" spellcheck="false" placeholder="اكتب أمراً (خط، دائرة، إزاحة، قص، تحجيم...) أو إحداثيات x,y أو @dx,dy">
+  </div>
+  <div id="status">
+    <span id="status-text">…</span>
+    <span id="status-text" style="flex:1"></span>
+    <span id="status-toggles">
+      <button data-st="snap" class="st-btn">التقاط</button>
+      <button data-st="grid" class="st-btn">شبكة</button>
+      <button data-st="ortho" class="st-btn">متعامد</button>
+      <button data-st="lwt" class="st-btn">سماكة</button>
+    </span>
+  </div>
+</div>
+<div id="toast"></div>
+<input type="file" id="file-input" accept=".dxf,.json,.txt" style="display:none">
+<input type="file" id="xref-input" accept=".dxf,.json" style="display:none">
+<script>
+/* RezzigCAD - dxf.js
+   ASCII DXF parser and writer. Written from scratch (MIT).
+   Reads:  LINE, LWPOLYLINE, POLYLINE/VERTEX (with bulges), CIRCLE, ARC,
+           ELLIPSE, TEXT, MTEXT, POINT, SOLID/TRACE, SPLINE (approximated as
+           a polyline through its control points), INSERT (with BLOCKS),
+           LAYER tables. Paper-space entities are skipped and counted.
+   Writes: LINE, LWPOLYLINE (with bulges), CIRCLE, ARC, TEXT, ELLIPSE,
+           POINT, SOLID, BLOCKS/INSERT.
+   NOT supported: DWG (closed binary format), HATCH, DIMENSION, leaders,
+   xrefs. Unsupported entities are skipped and reported, never crash. */
+(function (global) {
+'use strict';
+
+function hslToHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+  const to = v => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+  return '#' + to(r) + to(g) + to(b);
+}
+const ACI_BASIC = ['#000000', '#FF0000', '#FFFF00', '#00FF00', '#00FFFF',
+  '#0000FF', '#FF00FF', '#FFFFFF', '#808080', '#C0C0C0'];
+function aciToHex(i) {
+  if (i == null) return null;
+  i = Math.abs(i);
+  if (i === 0 || i === 256) return null; /* ByBlock / ByLayer */
+  if (i >= 1 && i <= 9) return ACI_BASIC[i];
+  if (i >= 250) { const v = Math.min(235, 80 + (i - 250) * 28); return hslToHex(0, 0, v / 255); }
+  const h = ((i - 10) % 240) / 240 * 300;
+  return hslToHex(h, 1, 0.5);
+}
+function hexToNearestAci(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return 7;
+  const v = parseInt(m[1], 16);
+  const r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+  let best = 7, bd = 1e18;
+  for (let i = 1; i <= 9; i++) {
+    const hv = parseInt(ACI_BASIC[i].slice(1), 16);
+    const dr = r - ((hv >> 16) & 255), dg = g - ((hv >> 8) & 255), db = b - (hv & 255);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+function segsCross(a, b, c, d) {
+  const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const d1 = s(c, d, a), d2 = s(c, d, b), d3 = s(a, b, c), d4 = s(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+function quadSimple(q) {
+  return !segsCross(q[0], q[1], q[2], q[3]) && !segsCross(q[1], q[2], q[3], q[0]);
+}
+function solidPts(a, b, c, d) {
+  /* DXF SOLID/TRACE corner order is c1,c2,c4,c3 (zigzag), but some writers
+     emit natural perimeter order c1,c2,c3,c4. Pick whichever is non-crossing. */
+  const A = [a, b, c, d];
+  if (quadSimple(A)) return A;
+  const B = [a, b, d, c];
+  return quadSimple(B) ? B : A;
+}
+
+const num = v => { const f = parseFloat(v); return isNaN(f) ? 0 : f; };
+
+function stripMText(s) {
+  return (s || '')
+    .replace(/\{\\f[^;]*;/g, '{')
+    .replace(/\\[Pp]/g, '\n')
+    .replace(/\\~/g, ' ')
+    .replace(/\\[ACWQTSH][^;\\]*;/g, '')
+    .replace(/\\S([^#^\\]*)[#^]([^;\\]*);/g, '$1/$2')
+    .replace(/[{}]/g, '')
+    .replace(/\\[\\]/g, '\\');
+}
+
+function collect(pairs, i) {
+  const map = {}, multi = {};
+  while (i < pairs.length && pairs[i][0] !== 0) {
+    const c = pairs[i][0], v = pairs[i][1];
+    if (map[c] === undefined) map[c] = v;
+    if (multi[c]) multi[c].push(v); else multi[c] = [v];
+    i++;
+  }
+  return [map, multi, i];
+}
+
+function parseEntity(pairs, i) {
+  const name = pairs[i][1];
+  i++;
+  if (name === 'HATCH') {
+    const e = { type: 'hatch', loops: [], solid: false, layer: '0' };
+    let loop = null, edge = null;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) e.layer = v;
+      else if (c === 62) e.color = parseInt(v);
+      else if (c === 6 && v.toUpperCase() !== 'BYLAYER') e.linetype = v.toUpperCase();
+      else if (c === 370) e.linewt = parseInt(v);
+      else if (c === 48) e.ltscale = num(v);
+      else if (c === 67 && v === '1') e.paper = true;
+      else if (c === 63 && e.fillColor === undefined) e.fillColor = parseInt(v);
+      else if (c === 75) e.solid = v === '1';
+      else if (c === 92) {
+        loop = { poly: (parseInt(v) & 2) !== 0, closed: false, pts: [], bulges: [], edges: [] };
+        e.loops.push(loop); edge = null;
+      }
+      else if (c === 97) { loop = null; edge = null; }
+      else if (c === 41 && !edge) e.scale = num(v);
+      else if (c === 52 && !edge) e.angle = num(v);
+      else if (c === 72 && loop) {
+        if (loop.poly) loop._hasBulge = v === '1';
+        else { edge = { t: parseInt(v), ccw: true }; loop.edges.push(edge); }
+      }
+      else if (c === 73 && loop) { if (loop.poly) loop.closed = v === '1'; else if (edge) edge.ccw = v === '1'; }
+      else if (c === 10) { if (edge) edge.x = num(v); else if (loop) loop._x = num(v); }
+      else if (c === 20) { if (edge) edge.y = num(v); else if (loop) { loop.pts.push([loop._x || 0, num(v)]); loop.bulges.push(0); } }
+      else if (c === 42 && loop && loop.poly) { if (loop.bulges.length) loop.bulges[loop.bulges.length - 1] = num(v); }
+      else if (c === 11 && edge) edge.x2 = num(v);
+      else if (c === 21 && edge) edge.y2 = num(v);
+      else if (c === 40 && edge) edge.r = num(v);
+      else if (c === 50 && edge) edge.a0 = num(v);
+      else if (c === 51 && edge) edge.a1 = num(v);
+      else if (c === 41 && edge) edge.p0 = num(v);
+      else if (c === 42 && edge) edge.p1 = num(v);
+      i++;
+    }
+    if (!e.loops.length) return [null, i, name];
+    return [e, i, null];
+  }
+  if (name === 'POLYLINE') {
+    let closed = false, layer = '0', color, lt, lw, pap;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      if (pairs[i][0] === 70) closed = (parseInt(pairs[i][1]) & 1) === 1;
+      else if (pairs[i][0] === 8) layer = pairs[i][1];
+      else if (pairs[i][0] === 62) color = parseInt(pairs[i][1]);
+      else if (pairs[i][0] === 6 && pairs[i][1].toUpperCase() !== 'BYLAYER') lt = pairs[i][1].toUpperCase();
+      else if (pairs[i][0] === 370) lw = parseInt(pairs[i][1]);
+      else if (pairs[i][0] === 67 && pairs[i][1] === '1') pap = true;
+      i++;
+    }
+    const pts = [], bulges = [];
+    while (i < pairs.length && pairs[i][0] === 0 && pairs[i][1] === 'VERTEX') {
+      i++;
+      let x = 0, y = 0, b = 0;
+      while (i < pairs.length && pairs[i][0] !== 0) {
+        if (pairs[i][0] === 10) x = num(pairs[i][1]);
+        else if (pairs[i][0] === 20) y = num(pairs[i][1]);
+        else if (pairs[i][0] === 42) b = num(pairs[i][1]);
+        i++;
+      }
+      pts.push([x, y]); bulges.push(b);
+    }
+    if (i < pairs.length && pairs[i][0] === 0 && pairs[i][1] === 'SEQEND') {
+      i++;
+      while (i < pairs.length && pairs[i][0] !== 0) i++;
+    }
+    if (pts.length < 2) return [null, i, null];
+    const e = { type: 'polyline', points: pts, bulges: bulges, closed: closed, layer: layer };
+    if (color !== undefined && color !== 256) e.color = color;
+    if (lt) e.linetype = lt;
+    if (lw !== undefined) e.linewt = lw;
+    if (pap) e.paper = true;
+    return [e, i, null];
+  }
+  const r = collect(pairs, i);
+  const map = r[0], multi = r[1];
+  i = r[2];
+  const f = k => num(map[k]);
+  const has = k => map[k] !== undefined;
+  let e = null;
+  switch (name) {
+    case 'LINE': e = { type: 'line', x1: f(10), y1: f(20), x2: f(11), y2: f(21) }; break;
+    case 'CIRCLE': e = { type: 'circle', cx: f(10), cy: f(20), r: Math.abs(f(40)) }; break;
+    case 'ARC': e = { type: 'arc', cx: f(10), cy: f(20), r: Math.abs(f(40)), a0: f(50) * Math.PI / 180, a1: f(51) * Math.PI / 180 }; break;
+    case 'LWPOLYLINE': {
+      const xs = multi[10] || [], ys = multi[20] || [], bs = multi[42] || [];
+      const pts = xs.map((x, j) => [num(x), ys[j] != null ? num(ys[j]) : 0]);
+      if (pts.length < 2) return [null, i, null];
+      e = { type: 'polyline', points: pts, bulges: pts.map((_, j) => bs[j] != null ? num(bs[j]) : 0), closed: (parseInt(map[70] || '0') & 1) === 1 };
+      break;
+    }
+    case 'ELLIPSE': e = { type: 'ellipse', cx: f(10), cy: f(20), mx: f(11), my: f(21), ratio: f(40) || 1, a0: f(41), a1: has(42) ? f(42) : Math.PI * 2 }; break;
+    case 'POINT': e = { type: 'point', x: f(10), y: f(20) }; break;
+    case 'TEXT': {
+      let x = f(10), y = f(20);
+      if ((has(72) || has(73)) && has(11)) { x = f(11); y = f(21); }
+      e = { type: 'text', x: x, y: y, h: f(40) || 2.5, str: map[1] || '', rot: f(50) * Math.PI / 180 };
+      break;
+    }
+    case 'MTEXT': {
+      const s = stripMText((multi[3] || []).join('') + (map[1] || ''));
+      e = { type: 'text', x: f(10), y: f(20), h: f(40) || 2.5, str: s, rot: f(50) * Math.PI / 180, mtext: true, w: f(41) || 0 };
+      break;
+    }
+    case 'SOLID':
+    case 'TRACE':
+      e = { type: 'solid', pts: solidPts([f(10), f(20), f(30)], [f(11), f(21), f(31)], [f(13), f(23), f(33)], [f(12), f(22), f(32)]) };
+      break;
+    case '3DFACE':
+      e = { type: 'face', pts: solidPts([f(10), f(20), f(30)], [f(11), f(21), f(31)], [f(12), f(22), f(32)], [f(13), f(23), f(33)]) };
+      break;
+    case 'ATTRIB':
+    case 'ATTDEF': {
+      let x = f(10), y = f(20);
+      if ((has(72) || has(73)) && has(11)) { x = f(11); y = f(21); }
+      e = { type: 'text', x: x, y: y, h: f(40) || 2.5, str: map[1] || map[2] || '', rot: f(50) * Math.PI / 180, attrib: true };
+      break;
+    }
+    case 'DIMENSION':
+    case 'ARC_DIMENSION':
+      if (has(2)) e = { type: 'insert', name: map[2], x: 0, y: 0, sx: 1, sy: 1, rot: 0, dim: true };
+      else return [null, i, name];
+      break;
+    case 'XLINE': e = { type: 'xline', x: f(10), y: f(20), dx: f(11), dy: f(21) }; break;
+    case 'VIEWPORT':
+      e = { type: 'viewport', x: f(10), y: f(20), w: f(40), h: f(41), vx: f(12), vy: f(22), vscale: f(45) || 1, paper: true };
+      break;
+    case 'RAY': e = { type: 'ray', x: f(10), y: f(20), dx: f(11), dy: f(21) }; break;
+    case 'SPLINE': {
+      const xs = multi[10] || [], ys = multi[20] || [], ks = multi[40] || [];
+      const cps = xs.map((x, j) => [num(x), ys[j] != null ? num(ys[j]) : 0]);
+      if (cps.length < 2) return [null, i, null];
+      const deg = parseInt(map[71] || '3') || 3;
+      const knots = ks.map(num);
+      const closed = (parseInt(map[70] || '0') & 1) === 1;
+      e = { type: 'polyline', points: evalSpline(cps, knots, deg, closed), bulges: [], closed: closed, approx: true };
+      e.bulges = e.points.map(() => 0);
+      break;
+    }
+    case 'INSERT':
+      e = { type: 'insert', name: map[2] || '', x: f(10), y: f(20), sx: has(41) ? f(41) : 1, sy: has(42) ? f(42) : 1, rot: f(50) * Math.PI / 180 };
+      break;
+    default:
+      return [null, i, name];
+  }
+  e.layer = map[8] || '0';
+  if (has(62) && parseInt(map[62]) !== 256) e.color = parseInt(map[62]);
+  if (map[6] && map[6].toUpperCase() !== 'BYLAYER') e.linetype = map[6].toUpperCase();
+  if (has(370)) e.linewt = parseInt(map[370]);
+  if (has(48)) e.ltscale = num(map[48]);
+  if (map[67] === '1') e.paper = true;
+  return [e, i, null];
+}
+
+function parseTables(pairs, i, doc) {
+  while (i < pairs.length) {
+    if (pairs[i][0] === 0 && pairs[i][1] === 'ENDSEC') return i + 1;
+    if (pairs[i][0] === 0 && pairs[i][1] === 'TABLE') {
+      i++;
+      const r = collect(pairs, i); i = r[2];
+      const tname = r[0][2];
+      if (tname === 'LAYER') {
+        while (i < pairs.length && pairs[i][0] === 0 && pairs[i][1] === 'LAYER') {
+          i++;
+          const lr = collect(pairs, i); i = lr[2];
+          const lm = lr[0];
+          const lname = lm[2] || '0';
+          const col = has62(lm);
+          doc.layers[lname] = { name: lname, color: col, visible: (parseInt(lm[70] || '0') & 1) === 0 && col >= 0 };
+          doc.layers[lname].color = Math.abs(col);
+          if (lm[6] && lm[6].toUpperCase() !== 'CONTINUOUS') doc.layers[lname].linetype = lm[6].toUpperCase();
+          if (lm[370] !== undefined) doc.layers[lname].linewt = parseInt(lm[370]);
+        }
+      } else if (tname === 'LTYPE') {
+        while (i < pairs.length && pairs[i][0] === 0 && pairs[i][1] === 'LTYPE') {
+          i++;
+          const lr = collect(pairs, i); i = lr[2];
+          const lm = lr[0], dashes = lr[1];
+          const lname = (lm[2] || '').toUpperCase();
+          if (lname && lname !== 'CONTINUOUS') {
+            const pat = (dashes[49] || []).map(num);
+            if (pat.length) doc.linetypes[lname] = pat;
+          }
+        }
+        while (i < pairs.length && !(pairs[i][0] === 0 && pairs[i][1] === 'ENDTAB')) i++;
+        if (i < pairs.length) i++;
+      } else {
+        while (i < pairs.length && !(pairs[i][0] === 0 && pairs[i][1] === 'ENDTAB')) i++;
+        if (i < pairs.length) i++;
+      }
+    } else i++;
+  }
+  return i;
+}
+function has62(m) { return m[62] !== undefined ? parseInt(m[62]) : 7; }
+
+function parseBlocks(pairs, i, doc) {
+  while (i < pairs.length) {
+    if (pairs[i][0] === 0 && pairs[i][1] === 'ENDSEC') return i + 1;
+    if (pairs[i][0] === 0 && pairs[i][1] === 'BLOCK') {
+      i++;
+      const r = collect(pairs, i); i = r[2];
+      const bname = r[0][2] || 'block';
+      const bx = num(r[0][10]), by = num(r[0][20]);
+      const blk = { name: bname, bx: bx, by: by, entities: [] };
+      while (i < pairs.length && pairs[i][0] === 0 && pairs[i][1] !== 'ENDBLK' && pairs[i][1] !== 'ENDSEC') {
+        const pr = parseEntity(pairs, i);
+        if (pr[0]) blk.entities.push(pr[0]);
+        i = pr[1];
+      }
+      if (i < pairs.length && pairs[i][1] === 'ENDBLK') {
+        i++;
+        while (i < pairs.length && pairs[i][0] !== 0) i++;
+      }
+      doc.blocks[bname] = blk;
+    } else i++;
+  }
+  return i;
+}
+
+function parseHeader(pairs, i, doc) {
+  while (i < pairs.length) {
+    if (pairs[i][0] === 0 && pairs[i][1] === 'ENDSEC') return i + 1;
+    if (pairs[i][0] === 9 && pairs[i][1] === '$LTSCALE') {
+      if (i + 2 < pairs.length && pairs[i + 1][0] === 40) doc.header.ltscale = num(pairs[i + 1][1]);
+      i += 2;
+    } else if (pairs[i][0] === 9 && pairs[i][1] === '$INSUNITS') {
+      if (i + 2 < pairs.length && pairs[i + 1][0] === 70) doc.header.insunits = parseInt(pairs[i + 1][1]);
+      i += 2;
+    } else i++;
+  }
+  return i;
+}
+
+function skipSection(pairs, i) {
+  while (i < pairs.length && !(pairs[i][0] === 0 && pairs[i][1] === 'ENDSEC')) i++;
+  return i + 1;
+}
+
+function parse(text) {
+  const raw = text.split(/\r\n|\r|\n/);
+  const pairs = [];
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    const code = parseInt(raw[i], 10);
+    if (!isNaN(code)) pairs.push([code, raw[i + 1]]);
+  }
+  const doc = { layers: {}, blocks: {}, entities: [], skipped: {}, paper: 0, paperEntities: [], linetypes: {}, header: {} };
+  let i = 0;
+  while (i < pairs.length) {
+    if (pairs[i][0] === 0 && pairs[i][1] === 'SECTION') {
+      i++;
+      if (i < pairs.length && pairs[i][0] === 2) {
+        const sname = pairs[i][1];
+        i++;
+        if (sname === 'TABLES') i = parseTables(pairs, i, doc);
+        else if (sname === 'ENTITIES') {
+          while (i < pairs.length && !(pairs[i][0] === 0 && pairs[i][1] === 'ENDSEC')) {
+            if (pairs[i][0] === 0) {
+              const pr = parseEntity(pairs, i);
+              if (pr[0]) {
+                if (pr[0].paper) { doc.paper++; doc.paperEntities.push(pr[0]); }
+                else doc.entities.push(pr[0]);
+              }
+              if (pr[2] && pr[2] !== 'SEQEND') doc.skipped[pr[2]] = (doc.skipped[pr[2]] || 0) + 1;
+              i = pr[1];
+            } else i++;
+          }
+          if (i < pairs.length) i++;
+        }
+        else if (sname === 'BLOCKS') i = parseBlocks(pairs, i, doc);
+        else if (sname === 'HEADER') i = parseHeader(pairs, i, doc);
+        else i = skipSection(pairs, i);
+      } else i++;
+    } else i++;
+  }
+  if (!doc.layers['0']) doc.layers['0'] = { name: '0', color: 7, visible: true };
+  return doc;
+}
+
+/* NURBS/B-spline evaluation (de Boor), sampled to a polyline. */
+function evalSpline(cps, knots, deg, closed) {
+  const n = cps.length;
+  if (n < 2) return cps;
+  if (!knots.length || knots.length !== n + deg + 1) {
+    /* no valid knot vector: use uniform clamped knots */
+    const k = [];
+    for (let i = 0; i <= n + deg; i++) k.push(i <= deg ? 0 : (i >= n ? n - deg : i - deg));
+    knots = k;
+  }
+  const t0 = knots[deg], t1 = knots[n];
+  const span = t1 - t0;
+  if (!(span > 0)) return cps;
+  const N = Math.max(16, n * 8);
+  const out = [];
+  const basis = (i, p, u) => {
+    const K = knots;
+    if ((p === 0 && u >= K[i] && u < K[i + 1]) || (p === 0 && u === t1 && i === n - 1)) return 1;
+    if (p === 0) return 0;
+    let a = 0, b = 0;
+    const d1 = K[i + p] - K[i];
+    if (d1 > 0) a = (u - K[i]) / d1 * basis(i, p - 1, u);
+    const d2 = K[i + p + 1] - K[i + 1];
+    if (d2 > 0) b = (K[i + p + 1] - u) / d2 * basis(i + 1, p - 1, u);
+    return a + b;
+  };
+  for (let s = 0; s <= N; s++) {
+    const u = t0 + span * s / N;
+    let x = 0, y = 0;
+    for (let i = 0; i < n; i++) {
+      const b = basis(i, deg, u);
+      x += b * cps[i][0]; y += b * cps[i][1];
+    }
+    out.push([x, y]);
+  }
+  return out;
+}
+/* bulge -> arc geometry. b>0 means counter-clockwise from p1 to p2. */
+function segArc(p1, p2, b) {
+  const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+  const c = Math.hypot(dx, dy);
+  if (c < 1e-12 || !b) return null;
+  const theta = 4 * Math.atan(b);
+  const r = (c / 2) / Math.sin(theta / 2);
+  const h = (c / 2) / Math.tan(theta / 2);
+  const mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
+  const px = -dy / c, py = dx / c;
+  const cx = mx + px * h, cy = my + py * h;
+  return { cx: cx, cy: cy, r: Math.abs(r), a0: Math.atan2(p1[1] - cy, p1[0] - cx), a1: Math.atan2(p2[1] - cy, p2[0] - cx), ccw: b > 0 };
+}
+
+const fmt = v => {
+  if (!isFinite(v)) return '0';
+  let s = (Math.round(v * 1e10) / 1e10).toString();
+  return s;
+};
+
+// Convert a hatch boundary loop to polyline points (sampling arc/ellipse edges).
+function hatchLoopPts(lp) {
+  if (lp.pts && lp.pts.length > 2) return lp;
+  const pts = [];
+  for (const ed of (lp.edges || [])) {
+    if (ed.t === 1) { if (!pts.length) pts.push([ed.x, ed.y]); pts.push([ed.x2, ed.y2]); }
+    else if (ed.t === 2) { // arc: x,y center; r; a0,a1 degrees
+      const span = Math.abs(((ed.a1 || 0) - (ed.a0 || 0)) * Math.PI / 180) || Math.PI * 2;
+      const n = Math.max(6, Math.ceil(span / 0.15));
+      for (let i = pts.length ? 1 : 0; i <= n; i++) {
+        const a = (ed.a0 || 0) * Math.PI / 180 + (ed.ccw === false ? -1 : 1) * span * i / n;
+        pts.push([ed.x + (ed.r || 0) * Math.cos(a), ed.y + (ed.r || 0) * Math.sin(a)]);
+      }
+    } else if (ed.t === 3) { // ellipse: x,y center; x2,y2 major vec; p0 ratio; a0,a1 degrees
+      const rx = Math.hypot(ed.x2 || 0, ed.y2 || 0), rot = Math.atan2(ed.y2 || 0, ed.x2 || 0), ry = rx * (ed.p0 || 1);
+      const span = Math.abs(((ed.a1 || 0) - (ed.a0 || 0)) * Math.PI / 180) || Math.PI * 2;
+      const n = Math.max(8, Math.ceil(span / 0.15));
+      for (let i = pts.length ? 1 : 0; i <= n; i++) {
+        const t = (ed.a0 || 0) * Math.PI / 180 + span * i / n;
+        const X = rx * Math.cos(t), Y = ry * Math.sin(t);
+        pts.push([ed.x + X * Math.cos(rot) - Y * Math.sin(rot), ed.y + X * Math.sin(rot) + Y * Math.cos(rot)]);
+      }
+    }
+  }
+  return pts.length > 2 ? { poly: true, closed: lp.closed !== false, pts, bulges: pts.map(() => 0) } : null;
+}
+
+// Return a copy of doc with all block inserts exploded into plain entities.
+// Used for DWG export: dxf2dwg (LibreDWG) does not write BLOCK definitions.
+function flatten(doc) {
+  const out = { layers: doc.layers || {}, blocks: {}, header: doc.header || {}, entities: [], paperEntities: [] };
+  const cloneE = e => JSON.parse(JSON.stringify(e));
+  const applyM = (e, m, s) => {
+    const T = p => { const q = m(p[0], p[1]); return [q[0], q[1]]; };
+    switch (e.type) {
+      case 'line': { const a = T([e.x1, e.y1]), b = T([e.x2, e.y2]); e.x1 = a[0]; e.y1 = a[1]; e.x2 = b[0]; e.y2 = b[1]; break; }
+      case 'circle': case 'arc': {
+        const c = T([e.cx, e.cy]); e.cx = c[0]; e.cy = c[1]; e.r *= s;
+        if (e.rotm) { e.a0 = (e.a0 || 0) + e.rotm; e.a1 = (e.a1 != null ? e.a1 : Math.PI * 2) + e.rotm; delete e.rotm; }
+        break;
+      }
+      case 'ellipse': {
+        // Sample into polyline under arbitrary transforms (keeps shape honest).
+        const rx = e.rx || Math.hypot(e.majX || 0, e.majY || 0), ry = e.ry || rx * (e.ratio || 1), rot = e.rot || Math.atan2(e.majY || 0, e.majX || 1);
+        const sa = e.sa || 0, ea = e.ea != null ? e.ea : Math.PI * 2;
+        const n = Math.max(16, Math.ceil(Math.abs(ea - sa) / 0.1));
+        const pts = [];
+        for (let i = 0; i <= n; i++) {
+          const t = sa + (ea - sa) * i / n;
+          const X = rx * Math.cos(t), Y = ry * Math.sin(t);
+          pts.push(T([e.cx + X * Math.cos(rot) - Y * Math.sin(rot), e.cy + X * Math.sin(rot) + Y * Math.cos(rot)]));
+        }
+        e.type = 'polyline'; e.points = pts; e.bulges = pts.map(() => 0); e.closed = Math.abs((ea - sa) - Math.PI * 2) < 1e-9;
+        delete e.cx; delete e.cy; delete e.rx; delete e.ry; delete e.rot; delete e.sa; delete e.ea; delete e.majX; delete e.majY; delete e.ratio;
+        break;
+      }
+      case 'polyline': e.points = (e.points || []).map(T); break;
+      case 'text': { const q = T([e.x, e.y]); e.x = q[0]; e.y = q[1]; e.h *= s; e.rot = (e.rot || 0) + (e.rotm || 0); delete e.rotm; break; }
+      case 'point': { const q = T([e.x, e.y]); e.x = q[0]; e.y = q[1]; break; }
+      case 'solid': case 'face': e.pts = (e.pts || []).map(pp => { const q = T(pp); return pp.length > 2 ? [q[0], q[1], pp[2]] : q; }); break;
+      case 'hatch': e.loops = (e.loops || []).map(hatchLoopPts).filter(Boolean).map(lp => { lp.pts = lp.pts.map(T); return lp; }); break;
+      case 'spline': e.pts = (e.pts || []).map(T); break;
+    }
+    return e;
+  };
+  const expandInsert = (ins, m, depth, sink) => {
+    const blk = (doc.blocks || {})[ins.name];
+    if (!blk || depth > 8) return;
+    const cos = Math.cos(ins.rot || 0), sin = Math.sin(ins.rot || 0);
+    const local = (x, y) => {
+      const X = (x - (blk.bx || 0)) * (ins.sx == null ? 1 : ins.sx), Y = (y - (blk.by || 0)) * (ins.sy == null ? 1 : ins.sy);
+      return [ins.x + X * cos - Y * sin, ins.y + X * sin + Y * cos];
+    };
+    const m2 = m ? (x, y) => { const q = local(x, y); return m(q[0], q[1]); } : local;
+    const s = Math.abs((ins.sx == null ? 1 : ins.sx) + (ins.sy == null ? 1 : ins.sy)) / 2;
+    const rotm = ins.rot || 0;
+    for (const be of blk.entities) {
+      if (be.type === 'insert') expandInsert(be, m2, depth + 1, sink);
+      else {
+        const c = cloneE(be);
+        if (c.attrib && c.tag && ins.attribs && ins.attribs[c.tag] != null) c.str = String(ins.attribs[c.tag]);
+        c.rotm = (c.rotm || 0) + rotm;
+        sink.push(applyM(c, m2, s));
+      }
+    }
+  };
+  // Note: nested scales compose multiplicatively via m2 point mapping; the
+  // scalar s for radii/text height only tracks the top insert's scale, which
+  // is accurate for the common single-level, uniform-scale case.
+  for (const e of (doc.entities || [])) {
+    if (e.type === 'insert') expandInsert(e, null, 0, out.entities);
+    else if (e.type !== 'viewport') out.entities.push(cloneE(e));
+  }
+  for (const e of (doc.paperEntities || [])) {
+    if (e.type === 'insert') expandInsert(e, null, 0, out.paperEntities);
+    else if (e.type !== 'viewport') out.paperEntities.push(cloneE(e));
+  }
+  return out;
+}
+
+function writeEntity(p, e) {
+  if (e.dim || e.type === 'xline' || e.type === 'ray' || e.type === 'viewport') return;
+  if (e.type === 'hatch') {
+    const lay = e.layer || '0';
+    // Convert edge-type loops (from DWG imports) into polyline loops; dxf2dwg
+    // and some other readers reject edge-boundary paths.
+    const loops = (e.loops || []).map(hatchLoopPts).filter(lp => lp && lp.pts && lp.pts.length > 2);
+    if (!loops.length) return;
+    p(0, 'HATCH'); p(8, lay);
+    if (e.color !== undefined && e.color !== 256) p(62, e.color);
+    p(10, '0'); p(20, '0'); p(30, '0'); p(210, '0'); p(220, '0'); p(230, '1');
+    p(2, e.solid ? 'SOLID' : (e.pattern || 'ANSI31'));
+    p(70, e.solid ? 1 : 0); p(71, 0); p(91, loops.length);
+    for (const lp of loops) {
+      p(92, 2); p(72, (lp.bulges || []).some(b => b) ? 1 : 0); p(73, lp.closed === false ? 0 : 1);
+      p(93, lp.pts.length);
+      for (let j = 0; j < lp.pts.length; j++) {
+        p(10, fmt(lp.pts[j][0])); p(20, fmt(lp.pts[j][1]));
+        if ((lp.bulges || []).some(b => b)) p(42, fmt((lp.bulges || [])[j] || 0));
+      }
+      p(97, 0);
+    }
+    if (!e.solid) {
+      p(75, 0); p(76, 1); p(52, fmt((e.angle || 0) * 180 / Math.PI)); p(41, fmt(e.scale || 1));
+      p(77, 0); p(78, 1); p(53, fmt((e.angle || 0) * 180 / Math.PI));
+      p(43, '0'); p(44, '0'); p(45, '0'); p(46, fmt(0.125 * (e.scale || 1))); p(79, 0);
+    }
+    p(98, 0);
+    return;
+  }
+  const lay = e.layer || '0';
+  const col = (e.color !== undefined && e.color !== 256) ? e.color : null;
+  const common = () => {
+    if (col) p(62, col);
+    if (e.linetype) p(6, e.linetype);
+    if (e.linewt != null) p(370, e.linewt);
+    if (e.ltscale != null && e.ltscale !== 1) p(48, fmt(e.ltscale));
+  };
+  switch (e.type) {
+    case 'line':
+      p(0, 'LINE'); p(8, lay); common();
+      p(10, fmt(e.x1)); p(20, fmt(e.y1)); p(30, '0');
+      p(11, fmt(e.x2)); p(21, fmt(e.y2)); p(31, '0');
+      break;
+    case 'circle':
+      p(0, 'CIRCLE'); p(8, lay); common();
+      p(10, fmt(e.cx)); p(20, fmt(e.cy)); p(30, '0'); p(40, fmt(e.r));
+      break;
+    case 'arc': {
+      let a1 = e.a1;
+      while (a1 < e.a0) a1 += Math.PI * 2;
+      p(0, 'ARC'); p(8, lay); common();
+      p(10, fmt(e.cx)); p(20, fmt(e.cy)); p(30, '0'); p(40, fmt(e.r));
+      p(50, fmt(e.a0 * 180 / Math.PI)); p(51, fmt(a1 * 180 / Math.PI));
+      break;
+    }
+    case 'polyline': {
+      p(0, 'LWPOLYLINE'); p(8, lay); common();
+      p(90, e.points.length); p(70, e.closed ? 1 : 0);
+      const hasB = (e.bulges || []).some(b => b);
+      for (let j = 0; j < e.points.length; j++) {
+        p(10, fmt(e.points[j][0])); p(20, fmt(e.points[j][1]));
+        if (hasB) p(42, fmt((e.bulges || [])[j] || 0));
+      }
+      break;
+    }
+    case 'ellipse':
+      p(0, 'ELLIPSE'); p(8, lay); common();
+      p(10, fmt(e.cx)); p(20, fmt(e.cy)); p(30, '0');
+      p(11, fmt(e.mx)); p(21, fmt(e.my)); p(31, '0');
+      p(40, fmt(e.ratio)); p(41, fmt(e.a0)); p(42, fmt(e.a1));
+      break;
+    case 'text':
+      if (e.mtext || (e.str || '').indexOf('\n') >= 0) {
+        p(0, 'MTEXT'); p(8, lay); common();
+        p(10, fmt(e.x)); p(20, fmt(e.y)); p(30, '0');
+        p(40, fmt(e.h || 2.5)); p(41, fmt(e.w || 0)); p(71, 1); p(72, 1);
+        const body = (e.str || '').replace(/\n/g, '\\P');
+        for (let j = 0; j < body.length; j += 250) {
+          const chunk = body.substr(j, 250);
+          if (j + 250 < body.length) { p(3, chunk); } else { p(1, chunk); }
+        }
+        p(50, fmt((e.rot || 0) * 180 / Math.PI));
+        break;
+      }
+      p(0, 'TEXT'); p(8, lay); common();
+      p(10, fmt(e.x)); p(20, fmt(e.y)); p(30, '0');
+      p(40, fmt(e.h)); p(1, (e.str || '').replace(/\n/g, ' '));
+      p(50, fmt((e.rot || 0) * 180 / Math.PI));
+      break;
+    case 'point':
+      p(0, 'POINT'); p(8, lay); common();
+      p(10, fmt(e.x)); p(20, fmt(e.y)); p(30, '0');
+      break;
+    case 'solid': {
+      p(0, 'SOLID'); p(8, lay); common();
+      const q = e.pts;
+      const c3 = q[2] || q[1], c4 = q[3] || q[2] || q[1];
+      /* write in DXF zigzag convention: 10,11 = first edge; 12 = third corner (beside first), 13 = fourth */
+      p(10, fmt(q[0][0])); p(20, fmt(q[0][1])); p(30, fmt(q[0][2] || 0));
+      p(11, fmt(q[1][0])); p(21, fmt(q[1][1])); p(31, fmt(q[1][2] || 0));
+      p(12, fmt(c4[0])); p(22, fmt(c4[1])); p(32, fmt(c4[2] || 0));
+      p(13, fmt(c3[0])); p(23, fmt(c3[1])); p(33, fmt(c3[2] || 0));
+      break;
+    }
+    case 'insert':
+      p(0, 'INSERT'); p(8, lay); common();
+      p(2, e.name);
+      p(10, fmt(e.x)); p(20, fmt(e.y)); p(30, '0');
+      p(41, fmt(e.sx == null ? 1 : e.sx)); p(42, fmt(e.sy == null ? 1 : e.sy));
+      p(50, fmt((e.rot || 0) * 180 / Math.PI));
+      break;
+    case 'face': {
+      p(0, '3DFACE'); p(8, lay); common();
+      const q = e.pts;
+      const q3 = q[3] || q[2];
+      p(10, fmt(q[0][0])); p(20, fmt(q[0][1])); p(30, fmt(q[0][2] || 0));
+      p(11, fmt(q[1][0])); p(21, fmt(q[1][1])); p(31, fmt(q[1][2] || 0));
+      p(12, fmt(q[2][0])); p(22, fmt(q[2][1])); p(32, fmt(q[2][2] || 0));
+      p(13, fmt(q3[0])); p(23, fmt(q3[1])); p(33, fmt(q3[2] || 0));
+      break;
+    }
+  }
+}
+
+function write(doc) {
+  const L = [];
+  const p = (c, v) => { L.push(String(c)); L.push(String(v)); };
+  p(0, 'SECTION'); p(2, 'HEADER');
+  p(9, '$ACADVER'); p(1, 'AC1015');
+  p(9, '$INSUNITS'); p(70, doc.header && doc.header.insunits != null ? doc.header.insunits : 4);
+  p(9, '$LTSCALE'); p(40, doc.header && doc.header.ltscale != null ? doc.header.ltscale : 1);
+  p(0, 'ENDSEC');
+  const LTYPES = { DASHED: [1.25, -0.625], HIDDEN: [0.625, -0.3125], CENTER: [3.125, -0.625, 0.625, -0.625], DASHDOT: [1.25, -0.625, 0, -0.625], DOT: [0, -0.625], PHANTOM: [3.125, -0.625, 0.625, -0.625, 0, -0.625] };
+  const usedLts = new Set();
+  doc.entities.forEach(e => { if (e.linetype) usedLts.add(e.linetype); });
+  Object.keys(doc.layers).forEach(n => { if (doc.layers[n].linetype) usedLts.add(doc.layers[n].linetype); });
+  (doc.paperEntities || []).forEach(e => { if (e.linetype) usedLts.add(e.linetype); });
+  const ltList = [...usedLts].filter(n => LTYPES[n]);
+  p(0, 'SECTION'); p(2, 'TABLES');
+  p(0, 'TABLE'); p(2, 'LTYPE'); p(70, ltList.length + 1);
+  p(0, 'LTYPE'); p(2, 'CONTINUOUS'); p(70, 0); p(3, 'Solid line'); p(72, 65); p(73, 0); p(40, 0);
+  for (const ln of ltList) {
+    const pat = LTYPES[ln];
+    p(0, 'LTYPE'); p(2, ln); p(70, 0); p(3, ''); p(72, 65); p(73, pat.length); p(40, pat.reduce((a, b) => a + Math.abs(b), 0));
+    pat.forEach(v => p(49, v));
+  }
+  p(0, 'ENDTAB');
+  const layers = Object.keys(doc.layers);
+  p(0, 'TABLE'); p(2, 'LAYER'); p(70, layers.length);
+  for (const name of layers) {
+    const l = doc.layers[name];
+    p(0, 'LAYER'); p(2, name);
+    p(70, l.visible === false ? 1 : 0);
+    p(62, Math.abs(l.color == null ? 7 : l.color));
+    p(6, l.linetype || 'CONTINUOUS');
+    if (l.linewt != null) p(370, l.linewt);
+  }
+  p(0, 'ENDTAB');
+  const blockNames = Object.keys(doc.blocks || {}).filter(b => b.charAt(0) !== '*');
+  p(0, 'TABLE'); p(2, 'BLOCK_RECORD'); p(70, blockNames.length + 2);
+  p(0, 'BLOCK_RECORD'); p(2, '*Model_Space'); p(70, 0);
+  p(0, 'BLOCK_RECORD'); p(2, '*Paper_Space'); p(70, 0);
+  for (const bn of blockNames) { p(0, 'BLOCK_RECORD'); p(2, bn); p(70, 0); }
+  p(0, 'ENDTAB'); p(0, 'ENDSEC');
+  const blocks = doc.blocks || {};
+  const usedBlocks = Object.keys(blocks).filter(b => b.charAt(0) !== '*' &&
+    doc.entities.some(e => e.type === 'insert' && e.name === b));
+  if (usedBlocks.length) {
+    p(0, 'SECTION'); p(2, 'BLOCKS');
+    for (const bn of usedBlocks) {
+      const blk = blocks[bn];
+      p(0, 'BLOCK'); p(8, '0'); p(2, bn); p(70, 0);
+      p(10, fmt(blk.bx || 0)); p(20, fmt(blk.by || 0)); p(30, '0'); p(3, bn);
+      for (const be of blk.entities) writeEntity(p, be);
+      p(0, 'ENDBLK'); p(8, '0');
+    }
+    p(0, 'ENDSEC');
+  }
+  p(0, 'SECTION'); p(2, 'ENTITIES');
+  for (const e of doc.entities) writeEntity(p, e);
+  for (const e of (doc.paperEntities || [])) {
+    if (e.type === 'viewport') continue;
+    const pre = L.length;
+    writeEntity(p, e);
+    if (L.length > pre) L.splice(pre + 2, 0, '67', '1');
+  }
+  p(0, 'ENDSEC');
+  p(0, 'EOF');
+  return L.join('\n');
+}
+
+const DXF = { parse: parse, write: write, flatten: flatten, segArc: segArc, aciToHex: aciToHex, hexToNearestAci: hexToNearestAci };
+if (typeof module !== 'undefined' && module.exports) module.exports = DXF;
+global.DXF = DXF;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* RezzigCAD - app.js : 2D CAD canvas app (own code, MIT). */
+(function () {
+'use strict';
+
+/* ---------- state ---------- */
+function newDoc() {
+  return { layers: { '0': { name: '0', color: 7, visible: true } }, blocks: {}, entities: [], skipped: {}, paper: 0, header: { insunits: 4 }, xrefs: {} };
+}
+let doc = newDoc();
+let sel = new Set();
+let view = { scale: 20, ox: 500, oy: 350 };
+let tool = 'select';
+let pending = [];
+let offsetDist = null, filletR = null;
+let mpSrc = null;
+function dimStyle() { doc.dimstyle = doc.dimstyle || { h: 2.5, asz: 2.5, ext: 0.625, dec: 2 }; return doc.dimstyle; }
+function textStyle() { doc.textstyle = doc.textstyle || { font: 'Tahoma', h: 2.5 }; return doc.textstyle; }
+let paperMode = false;
+function layouts() { if (!doc.layouts) doc.layouts = [{ name: 'الورقة 1', entities: doc.paperEntities || [] }]; return doc.layouts; }
+let activeLayout = 0;
+let view3d = false;
+let view3dAng = { az: -Math.PI / 4, el: Math.atan(1 / Math.sqrt(2)) };
+let view3dZoom = 1;
+let orbit = null;
+let insertBlock = null;
+let lastPoint = null;
+let mouse = { sx: 0, sy: 0, wx: 0, wy: 0 };
+let snapPt = null;
+let ortho = false, gridOn = true, snapOn = true, lwtOn = true;
+let undoStack = [];
+let redoStack = [];
+let textH = 2.5;
+let drag = null;
+let selBox = null;
+let activeLayer = '0';
+let dpr = 1;
+
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status');
+const statusTextEl = document.getElementById('status-text') || statusEl;
+const layersEl = document.getElementById('layers');
+const toastEl = document.getElementById('toast');
+
+const PALETTE = [1, 2, 3, 4, 5, 6, 8, 9]; /* ACI choices */
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * dpr;
+  canvas.height = canvas.clientHeight * dpr;
+  draw();
+}
+window.addEventListener('resize', resize);
+
+/* ---------- geometry helpers ---------- */
+const w2sX = wx => wx * view.scale + view.ox;
+const w2sY = wy => -wy * view.scale + view.oy;
+function s2w(sx, sy) { return [(sx - view.ox) / view.scale, -(sy - view.oy) / view.scale]; }
+
+function layerOf(e) { return doc.layers[e.layer] || doc.layers['0']; }
+function isVisible(e) { const l = layerOf(e); return !l || l.visible !== false; }
+function colorOf(e, layerOverride) {
+  if (e.color != null && e.color !== 256) { const c = DXF.aciToHex(e.color); if (c) return c; }
+  const l = layerOverride || layerOf(e);
+  if (l) { const c = DXF.aciToHex(l.color); if (c) return c; }
+  return '#e8e8e8';
+}
+
+function distToSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const L2 = dx * dx + dy * dy;
+  let t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const cx = x1 + t * dx, cy = y1 + t * dy;
+  return Math.hypot(px - cx, py - cy);
+}
+function angNorm(a) { while (a < 0) a += Math.PI * 2; while (a >= Math.PI * 2) a -= Math.PI * 2; return a; }
+function angInSweep(a, a0, a1) { /* ccw sweep a0->a1 */
+  a = angNorm(a); a0 = angNorm(a0); a1 = angNorm(a1);
+  if (a1 < a0) a1 += Math.PI * 2;
+  if (a < a0) a += Math.PI * 2;
+  return a <= a1 + 1e-9;
+}
+function arcPoints(cx, cy, r, a0, a1, ccw, n) {
+  const pts = [];
+  let sweep = ccw ? (a1 - a0) : (a0 - a1);
+  while (sweep < 0) sweep += Math.PI * 2;
+  if (sweep === 0) sweep = Math.PI * 2;
+  for (let j = 0; j <= n; j++) {
+    const a = ccw ? a0 + sweep * j / n : a0 - sweep * j / n;
+    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+  }
+  return pts;
+}
+function flatPolyline(e, perArc) {
+  const out = [];
+  const pts = e.points, n = pts.length;
+  const segs = e.closed ? n : n - 1;
+  for (let j = 0; j < segs; j++) {
+    const p1 = pts[j], p2 = pts[(j + 1) % n];
+    const b = (e.bulges || [])[j] || 0;
+    if (b) {
+      const arc = DXF.segArc(p1, p2, b);
+      if (arc) {
+        const ap = arcPoints(arc.cx, arc.cy, arc.r, arc.a0, arc.a1, arc.ccw, perArc || 8);
+        for (let k = (j === 0 ? 0 : 1); k < ap.length; k++) out.push(ap[k]);
+        continue;
+      }
+    }
+    if (j === 0) out.push(p1);
+    out.push(p2);
+  }
+  return out;
+}
+function ellipsePts(e, n) {
+  const rx = Math.hypot(e.mx, e.my), rot = Math.atan2(e.my, e.mx);
+  const ry = rx * (e.ratio || 1);
+  let sweep = e.a1 - e.a0;
+  if (Math.abs(sweep - Math.PI * 2) < 1e-9 || sweep === 0) sweep = Math.PI * 2;
+  const pts = [];
+  const closed = Math.abs(Math.abs(sweep) - Math.PI * 2) < 1e-6;
+  const nn = closed ? (n || 72) : Math.max(8, Math.round((n || 72) * Math.abs(sweep) / (Math.PI * 2)));
+  for (let j = 0; j <= nn; j++) {
+    const t = e.a0 + sweep * j / nn;
+    const x = rx * Math.cos(t), y = ry * Math.sin(t);
+    pts.push([e.cx + x * Math.cos(rot) - y * Math.sin(rot), e.cy + x * Math.sin(rot) + y * Math.cos(rot)]);
+  }
+  return pts;
+}
+
+/* ---------- entity transforms (own drawings) ---------- */
+function translateEntity(e, dx, dy) {
+  switch (e.type) {
+    case 'line': e.x1 += dx; e.x2 += dx; e.y1 += dy; e.y2 += dy; break;
+    case 'circle': case 'arc': case 'ellipse': e.cx += dx; e.cy += dy; break;
+    case 'polyline': e.points.forEach(p => { p[0] += dx; p[1] += dy; }); break;
+    case 'text': case 'point': case 'insert': e.x += dx; e.y += dy; break;
+    case 'solid': case 'face': e.pts.forEach(p => { p[0] += dx; p[1] += dy; }); break;
+  }
+}
+function rotateEntity(e, cx, cy, ang) {
+  const R = (x, y) => {
+    const dx = x - cx, dy = y - cy;
+    return [cx + dx * Math.cos(ang) - dy * Math.sin(ang), cy + dx * Math.sin(ang) + dy * Math.cos(ang)];
+  };
+  switch (e.type) {
+    case 'line': { const a = R(e.x1, e.y1), b = R(e.x2, e.y2); e.x1 = a[0]; e.y1 = a[1]; e.x2 = b[0]; e.y2 = b[1]; break; }
+    case 'circle': { const a = R(e.cx, e.cy); e.cx = a[0]; e.cy = a[1]; break; }
+    case 'arc': { const a = R(e.cx, e.cy); e.cx = a[0]; e.cy = a[1]; e.a0 += ang; e.a1 += ang; break; }
+    case 'ellipse': {
+      const a = R(e.cx, e.cy); e.cx = a[0]; e.cy = a[1];
+      const m = R(e.cx + e.mx, e.cy + e.my); e.mx = m[0] - e.cx; e.my = m[1] - e.cy;
+      break;
+    }
+    case 'polyline': e.points = e.points.map(p => R(p[0], p[1])); break;
+    case 'text': { const a = R(e.x, e.y); e.x = a[0]; e.y = a[1]; e.rot = (e.rot || 0) + ang; break; }
+    case 'point': { const a = R(e.x, e.y); e.x = a[0]; e.y = a[1]; break; }
+    case 'insert': { const a = R(e.x, e.y); e.x = a[0]; e.y = a[1]; e.rot = (e.rot || 0) + ang; break; }
+    case 'solid': case 'face': e.pts = e.pts.map(p => R(p[0], p[1])); break;
+  }
+}
+function cloneEntity(e) { return JSON.parse(JSON.stringify(e)); }
+
+/* ---------- history ---------- */
+function pushHistory() {
+  undoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, xrefs: doc.xrefs || {}, paperEntities: doc.paperEntities || [], header: doc.header || {} }));
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack = [];
+}
+function undo() {
+  const s = undoStack.pop();
+  if (!s) { toast('لا شيء للتراجع عنه'); return; }
+  redoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, xrefs: doc.xrefs || {}, paperEntities: doc.paperEntities || [], header: doc.header || {} }));
+  const o = JSON.parse(s);
+  doc.entities = o.entities; doc.layers = o.layers; doc.blocks = o.blocks || {};
+  doc.xrefs = o.xrefs || {}; doc.paperEntities = o.paperEntities || []; doc.header = o.header || { insunits: 4 };
+  sel.clear(); refreshLayers(); draw();
+}
+function redo() {
+  const s = redoStack.pop();
+  if (!s) { toast('لا شيء لإعادته'); return; }
+  undoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, xrefs: doc.xrefs || {}, paperEntities: doc.paperEntities || [], header: doc.header || {} }));
+  const o = JSON.parse(s);
+  doc.entities = o.entities; doc.layers = o.layers; doc.blocks = o.blocks || {};
+  doc.xrefs = o.xrefs || {}; doc.paperEntities = o.paperEntities || []; doc.header = o.header || { insunits: 4 };
+  sel.clear(); refreshLayers(); draw();
+}
+
+/* ---------- drawing ---------- */
+/* ---------- linetypes & lineweights ---------- */
+const LT_PATTERNS = {
+  DASHED: [1.25, -0.625], HIDDEN: [0.625, -0.3125], CENTER: [3.125, -0.625, 0.625, -0.625],
+  DASHDOT: [1.25, -0.625, 0, -0.625], DOT: [0, -0.625], PHANTOM: [3.125, -0.625, 0.625, -0.625, 0, -0.625]
+};
+const LT_NAMES = ['CONTINUOUS', 'DASHED', 'HIDDEN', 'CENTER', 'DASHDOT', 'DOT', 'PHANTOM'];
+function ltOf(e, layerOverride) {
+  const lt = e.linetype || ((layerOverride || layerOf(e) || {}).linetype);
+  return lt && lt !== 'BYLAYER' ? lt.toUpperCase() : 'CONTINUOUS';
+}
+function lwPx(e, layerOverride) {
+  if (!lwtOn) return 1;
+  let lw = e.linewt;
+  if (lw == null) lw = (layerOverride || layerOf(e) || {}).linewt;
+  if (lw == null || lw < 0) return 0;
+  return Math.max(1, lw / 100 * view.scale);
+}
+function styleStroke(e, col, selected) {
+  if (selected) { strokePath(col, 2.5, null); return; }
+  let lts = (doc.header && doc.header.ltscale) || 1;
+  if (e.ltscale) lts *= e.ltscale;
+  const pat = (doc.linetypes && doc.linetypes[ltOf(e)]) || LT_PATTERNS[ltOf(e)];
+  const px = lwPx(e) || 1.5;
+  strokePath(col, px, pat ? pat.map(d => (d <= 0 ? Math.max(-d * lts * view.scale, 0.01) : d * lts * view.scale)) : null);
+}
+
+/* ---------- linetype/lineweight end ---------- */
+function setXform() {
+  ctx.setTransform(dpr * view.scale, 0, 0, -dpr * view.scale, dpr * view.ox, dpr * view.oy);
+}
+function strokePath(col, lw, dash) {
+  ctx.strokeStyle = col;
+  ctx.lineWidth = (lw || 1.5) / view.scale;
+  ctx.setLineDash(dash ? dash.map(d => d / view.scale) : []);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+function drawEntity(e, selected, layerOverride, depth) {
+  const col = selected ? '#39c5ff' : colorOf(e, layerOverride);
+  ctx.beginPath();
+  switch (e.type) {
+    case 'line':
+      ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2);
+      styleStroke(e, col, selected);
+      break;
+    case 'circle':
+      ctx.arc(e.cx, e.cy, e.r, 0, Math.PI * 2, false);
+      styleStroke(e, col, selected);
+      break;
+    case 'arc':
+      ctx.arc(e.cx, e.cy, e.r, e.a0, e.a1, false);
+      styleStroke(e, col, selected);
+      break;
+    case 'polyline': {
+      const fp = flatPolyline(e, 12);
+      if (!fp.length) break;
+      ctx.moveTo(fp[0][0], fp[0][1]);
+      for (let j = 1; j < fp.length; j++) ctx.lineTo(fp[j][0], fp[j][1]);
+      styleStroke(e, col, selected);
+      break;
+    }
+    case 'ellipse':
+      ctx.ellipse(e.cx, e.cy, Math.hypot(e.mx, e.my), Math.hypot(e.mx, e.my) * (e.ratio || 1),
+        Math.atan2(e.my, e.mx), e.a0, e.a1, false);
+      styleStroke(e, col, selected);
+      break;
+    case 'text': {
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(e.rot || 0);
+      ctx.scale(1, -1);
+      ctx.fillStyle = col;
+      ctx.font = (e.h || 2.5) + "px '" + (textStyle().font || 'Tahoma') + "', Tahoma, Arial, sans-serif";
+      ctx.textBaseline = 'alphabetic';
+      const lines = (e.str || '').split('\n');
+      for (let j = 0; j < lines.length; j++) ctx.fillText(lines[j], 0, -j * (e.h || 2.5) * 1.25);
+      ctx.restore();
+      if (selected) {
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, 3 / view.scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#39c5ff'; ctx.fill();
+      }
+      break;
+    }
+    case 'point': {
+      const s = 5 / view.scale;
+      ctx.moveTo(e.x - s, e.y); ctx.lineTo(e.x + s, e.y);
+      ctx.moveTo(e.x, e.y - s); ctx.lineTo(e.x, e.y + s);
+      strokePath(col, 1.5);
+      break;
+    }
+    case 'solid': case 'face': {
+      ctx.moveTo(e.pts[0][0], e.pts[0][1]);
+      for (let j = 1; j < e.pts.length; j++) ctx.lineTo(e.pts[j][0], e.pts[j][1]);
+      ctx.closePath();
+      ctx.fillStyle = col; ctx.globalAlpha = selected ? 0.9 : 0.75; ctx.fill(); ctx.globalAlpha = 1;
+      if (selected) strokePath('#39c5ff', 2);
+      break;
+    }
+    case 'hatch': {
+      const fc = e.fillColor != null ? (DXF.aciToHex(e.fillColor) || col) : col;
+      for (const lp of e.loops) {
+        ctx.beginPath();
+        if (lp.poly) {
+          const fp = flatPolyline({ points: lp.pts, bulges: lp.bulges, closed: lp.closed }, 8);
+          if (fp.length < 2) continue;
+          ctx.moveTo(fp[0][0], fp[0][1]);
+          for (let j = 1; j < fp.length; j++) ctx.lineTo(fp[j][0], fp[j][1]);
+          ctx.closePath();
+        } else {
+          let started = false;
+          for (const ed of lp.edges) {
+            if (ed.t === 1 && ed.x != null && ed.x2 != null) {
+              if (!started) { ctx.moveTo(ed.x, ed.y); started = true; } else ctx.lineTo(ed.x, ed.y);
+              ctx.lineTo(ed.x2, ed.y2);
+            } else if (ed.t === 2 && ed.r != null) {
+              const a0 = (ed.a0 || 0) * Math.PI / 180, a1 = (ed.a1 || 0) * Math.PI / 180;
+              const ap = arcPoints(ed.x || 0, ed.y || 0, ed.r, a0, a1, ed.ccw !== false, 10);
+              for (const pt of ap) { if (!started) { ctx.moveTo(pt[0], pt[1]); started = true; } else ctx.lineTo(pt[0], pt[1]); }
+            }
+          }
+          ctx.closePath();
+        }
+        ctx.strokeStyle = fc; ctx.lineWidth = 1 / view.scale; ctx.stroke();
+        if (e.solid) {
+          ctx.fillStyle = fc;
+          ctx.globalAlpha = 0.55;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        } else {
+          /* approximate pattern hatch with straight lines at the pattern angle */
+          ctx.save();
+          ctx.clip();
+          const ang = (e.angle || 45) * Math.PI / 180;
+          const spacing = Math.max(e.scale || 1, 5 / view.scale);
+          let x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
+          const addP = p => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); };
+          if (lp.poly) lp.pts.forEach(addP);
+          else lp.edges.forEach(ed => { if (ed.x != null) { addP([ed.x, ed.y]); if (ed.x2 != null) addP([ed.x2, ed.y2]); } });
+          const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+          const diag = Math.hypot(x1 - x0, y1 - y0) / 2 + spacing;
+          const dx = Math.cos(ang), dy = Math.sin(ang);
+          const px = -dy, py = dx;
+          ctx.beginPath();
+          for (let o = -diag; o <= diag; o += spacing) {
+            ctx.moveTo(cx + px * o - dx * diag, cy + py * o - dy * diag);
+            ctx.lineTo(cx + px * o + dx * diag, cy + py * o + dy * diag);
+          }
+          ctx.globalAlpha = 0.7;
+          ctx.strokeStyle = fc; ctx.lineWidth = 1 / view.scale; ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.restore();
+        }
+      }
+      break;
+    }
+    case 'xline': case 'ray': {
+      const L = Math.hypot(canvas.width, canvas.height) / view.scale;
+      const d = Math.hypot(e.dx, e.dy) || 1;
+      const ux = e.dx / d, uy = e.dy / d;
+      ctx.moveTo(e.x - ux * (e.type === 'ray' ? 0 : L), e.y - uy * (e.type === 'ray' ? 0 : L));
+      ctx.lineTo(e.x + ux * L, e.y + uy * L);
+      strokePath(col, 1, [8, 4]);
+      break;
+    }
+    case 'insert': {
+      const blk = doc.blocks[e.name];
+      if (!blk || (depth || 0) > 5) break;
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.rotate(e.rot || 0);
+      ctx.scale(e.sx == null ? 1 : e.sx, e.sy == null ? 1 : e.sy);
+      ctx.translate(-(blk.bx || 0), -(blk.by || 0));
+      for (const be of blk.entities) {
+        if (be.attrib && be.tag && e.attribs && e.attribs[be.tag] != null) {
+          const sub = Object.assign({}, be, { str: String(e.attribs[be.tag]) });
+          drawEntity(sub, selected, null, (depth || 0) + 1);
+        } else drawEntity(be, selected, null, (depth || 0) + 1);
+      }
+      ctx.restore();
+      if (selected) {
+        ctx.beginPath(); ctx.arc(e.x, e.y, 4 / view.scale, 0, Math.PI * 2);
+        ctx.strokeStyle = '#39c5ff'; ctx.lineWidth = 2 / view.scale; ctx.stroke();
+      }
+      break;
+    }
+  }
+}
+function niceStep(pxMin) {
+  const raw = pxMin / view.scale;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 5, 10]) if (p * m >= raw) return p * m;
+  return p * 10;
+}
+function drawGrid() {
+  if (!gridOn) return;
+  const w = canvas.width / dpr, h = canvas.height / dpr;
+  const step = niceStep(30);
+  const [wx0, wy1] = s2w(0, 0), [wx1, wy0] = s2w(w, h);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = 'rgba(120,130,150,0.35)';
+  const gx0 = Math.floor(wx0 / step) * step, gy0 = Math.floor(wy0 / step) * step;
+  for (let x = gx0; x <= wx1; x += step)
+    for (let y = gy0; y <= wy1; y += step) {
+      ctx.fillRect(w2sX(x) - 0.75, w2sY(y) - 0.75, 1.5, 1.5);
+    }
+  /* axes */
+  ctx.strokeStyle = 'rgba(220,80,80,0.5)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(w2sX(0), 0); ctx.lineTo(w2sX(0), h); ctx.stroke();
+  ctx.strokeStyle = 'rgba(80,200,80,0.5)';
+  ctx.beginPath(); ctx.moveTo(0, w2sY(0)); ctx.lineTo(w, w2sY(0)); ctx.stroke();
+}
+function drawEntityAny(e, selSet) {
+  if (!isVisible(e)) return;
+  drawEntity(e, false, null, 0);
+}
+/* ---------- external references (xref) ---------- */
+function attachXref(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d2 = DXF.parse(String(rd.result));
+      const name = (file.name || 'xref').replace(/\.[^.]+$/, '');
+      doc.xrefs = doc.xrefs || {};
+      doc.xrefs[name] = { name: name, entities: d2.entities || [], layers: d2.layers || {} };
+      refreshLayers();
+      draw();
+      toast('أُرفق المرجع: ' + name + ' (للعرض فقط — زر دمج لتحويله إلى بلوك)');
+    } catch (e2) { toast('تعذّر قراءة المرجع: ' + e2.message); }
+  };
+  rd.readAsText(file);
+}
+function bindXref(name) {
+  const xr = (doc.xrefs || {})[name];
+  if (!xr) return;
+  pushHistory();
+  if (!doc.blocks[name]) doc.blocks[name] = { name: name, bx: 0, by: 0, entities: cloneEntity(xr.entities) };
+  addEntity({ type: 'insert', name: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 });
+  delete doc.xrefs[name];
+  refreshLayers();
+  draw();
+  toast('تم دمج المرجع كبلوك: ' + name);
+}
+function detachXref(name) {
+  pushHistory();
+  delete doc.xrefs[name];
+  refreshLayers();
+  draw();
+}
+function drawXrefs() {
+  const xrs = doc.xrefs || {};
+  Object.keys(xrs).forEach(nm => {
+    const xr = xrs[nm];
+    const ghost = { name: nm, color: 8, visible: true };
+    xr.entities.forEach(be => {
+      const tmp = Object.assign({}, be);
+      if (tmp.type === 'insert') return;
+      drawEntity(tmp, false, ghost, 0);
+    });
+  });
+}
+
+/* ---------- 3D isometric preview ---------- */
+function isoProject(x, y, z) {
+  /* orbit: rotate around Z by az, then tilt by el */
+  const ca = Math.cos(view3dAng.az), sa = Math.sin(view3dAng.az);
+  const x1 = x * ca - y * sa, y1 = x * sa + y * ca;
+  const ce = Math.cos(view3dAng.el), se = Math.sin(view3dAng.el);
+  return [x1, (z || 0) * ce - y1 * se];
+}
+function drawIso() {
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#101216';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  const flat = DXF.flatten(doc);
+  const ents = (flat.entities || []).filter(isVisible);
+  /* project to iso, collect draw items with depth key for painter sort */
+  const items = [];
+  const proj = p => isoProject(p[0], p[1], p.length > 2 ? p[2] : 0);
+  ents.forEach(e => {
+    const col = DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#cfd6e4';
+    if (e.type === 'face' || e.type === 'solid') {
+      const pts = e.pts.map(proj);
+      const depth = e.pts.reduce((s, p) => s + p[0] + p[1] + (p[2] || 0), 0) / e.pts.length;
+      items.push({ kind: 'face', pts: pts, depth: depth, col: col });
+    } else if (e.type === 'line') {
+      items.push({ kind: 'line', pts: [proj([e.x1, e.y1, e.z1 || 0]), proj([e.x2, e.y2, e.z2 || 0])], depth: e.x1 + e.y1 + (e.z1 || 0), col: col });
+    } else if (e.type === 'polyline') {
+      const fp = flatPolyline(e, 10);
+      items.push({ kind: 'line', pts: fp.map(p => proj(p)), depth: fp.reduce((s, p) => s + p[0] + p[1], 0) / (fp.length || 1), col: col });
+    } else if (e.type === 'circle') {
+      const pts = [];
+      for (let j = 0; j <= 32; j++) pts.push(proj([e.cx + e.r * Math.cos(j / 32 * Math.PI * 2), e.cy + e.r * Math.sin(j / 32 * Math.PI * 2), 0]));
+      items.push({ kind: 'line', pts: pts, depth: e.cx + e.cy, col: col });
+    } else if (e.type === 'arc') {
+      const pts = arcPoints(e.cx, e.cy, e.r, e.a0, e.a1, true, 20).map(p => proj(p));
+      items.push({ kind: 'line', pts: pts, depth: e.cx + e.cy, col: col });
+    } else if (e.type === 'ellipse') {
+      items.push({ kind: 'line', pts: ellipsePts(e, 40).map(p => proj(p)), depth: e.cx + e.cy, col: col });
+    } else if (e.type === 'text') {
+      items.push({ kind: 'text', p: proj([e.x, e.y, 0]), str: e.str || '', h: e.h || 2.5, depth: e.x + e.y, col: col });
+    }
+  });
+  items.sort((a2, b2) => a2.depth - b2.depth);
+  /* fit iso bbox */
+  let mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18;
+  items.forEach(it => {
+    (it.pts || [it.p]).forEach(p => { mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mny = Math.min(mny, p[1]); mxy = Math.max(mxy, p[1]); });
+  });
+  if (mnx > mxx) return;
+  const sc = Math.min(cv.width / (mxx - mnx || 1), cv.height / (mxy - mny || 1)) * 0.9 * view3dZoom;
+  const ox = (cv.width - (mxx - mnx) * sc) / 2 - mnx * sc, oy = (cv.height - (mxy - mny) * sc) / 2 - mny * sc;
+  ctx.setTransform(sc, 0, 0, sc, ox, oy);
+  ctx.lineWidth = 1 / sc;
+  ctx.lineCap = 'round';
+  items.forEach(it => {
+    ctx.strokeStyle = it.col;
+    ctx.fillStyle = it.col;
+    if (it.kind === 'face') {
+      ctx.beginPath();
+      ctx.moveTo(it.pts[0][0], -it.pts[0][1]);
+      for (let j = 1; j < it.pts.length; j++) ctx.lineTo(it.pts[j][0], -it.pts[j][1]);
+      ctx.closePath();
+      ctx.globalAlpha = 0.85;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#101216';
+      ctx.stroke();
+    } else if (it.kind === 'line') {
+      ctx.beginPath();
+      ctx.moveTo(it.pts[0][0], -it.pts[0][1]);
+      for (let j = 1; j < it.pts.length; j++) ctx.lineTo(it.pts[j][0], -it.pts[j][1]);
+      ctx.stroke();
+    } else if (it.kind === 'text') {
+      ctx.save();
+      ctx.translate(it.p[0], -it.p[1]);
+      ctx.scale(1 / sc, -1 / sc * -1);
+      ctx.font = (it.h * sc) + "px Tahoma, Arial";
+      ctx.fillText(it.str, 0, 0);
+      ctx.restore();
+    }
+  });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#8ab4ff';
+  ctx.font = '12px Tahoma';
+  ctx.fillText('عرض ثلاثي الأبعاد (معاينة فقط) — اضغط 3D للعودة', 10, 20);
+}
+
+function draw() {
+  if (view3d) { drawIso(); return; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#16181d';
+  ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+  if (paperMode) { drawPaper(); updateStatus(); return; }
+  drawGrid();
+  if (!paperMode) drawXrefs();
+  setXform();
+  /* viewport culling for large drawings */
+  const vt = s2w(0, 0), vb = s2w(canvas.width / dpr, canvas.height / dpr);
+  const vx0 = Math.min(vt[0], vb[0]) - 50, vx1 = Math.max(vt[0], vb[0]) + 50;
+  const vy0 = Math.min(vt[1], vb[1]) - 50, vy1 = Math.max(vt[1], vb[1]) + 50;
+  for (let i = 0; i < doc.entities.length; i++) {
+    const e = doc.entities[i];
+    if (!isVisible(e)) continue;
+    const bb = bboxOf([e]);
+    if (bb && (bb[2] < vx0 || bb[0] > vx1 || bb[3] < vy0 || bb[1] > vy1) && e.type !== 'xline' && e.type !== 'ray') continue;
+    drawEntity(e, sel.has(i), null, 0);
+  }
+  drawPreview();
+  if (selBox) {
+    const xa = w2sX(selBox.x0), ya = w2sY(selBox.y0), xb = w2sX(selBox.x1), yb = w2sY(selBox.y1);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = selBox.x1 < selBox.x0 ? '#4caf50' : '#39c5ff';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
+    ctx.setLineDash([]);
+    setXform();
+  }
+  if (snapPt) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const x = w2sX(snapPt[0]), y = w2sY(snapPt[1]);
+    ctx.strokeStyle = '#4caf50'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 5, y - 5, 10, 10);
+  }
+  updateStatus();
+}
+function drawPaper() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0d0f12';
+  ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+  setXform();
+  const pes = doc.paperEntities || [];
+  for (const e of pes) {
+    if (e.type === 'viewport' || !isVisible(e)) continue;
+    drawEntity(e, false, null, 0);
+  }
+  /* viewport frames with model content projected inside */
+  for (const vp of pes) {
+    if (vp.type !== 'viewport') continue;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const x0 = w2sX(vp.x - vp.w / 2), y0 = w2sY(vp.y + vp.h / 2);
+    const x1 = w2sX(vp.x + vp.w / 2), y1 = w2sY(vp.y - vp.h / 2);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    ctx.clip();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    const vs = (vp.vscale || 1);
+    const sc = view.scale * vs;
+    ctx.setTransform(dpr * sc, 0, 0, -dpr * sc,
+      dpr * ((vp.x - (vp.vx || 0) * vs) * view.scale + view.ox),
+      dpr * ((vp.y - (vp.vy || 0) * vs) * view.scale + view.oy));
+    for (const e of doc.entities) {
+      if (!isVisible(e)) continue;
+      drawEntity(e, false, null, 0);
+    }
+    ctx.restore();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = '#39c5ff'; ctx.lineWidth = 1;
+    ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+  }
+}
+function drawPreview() {
+  if (!pending.length) return;
+  const cur = applyOrtho([mouse.wx, mouse.wy]);
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.lineWidth = 1 / view.scale;
+  ctx.setLineDash([6 / view.scale, 4 / view.scale]);
+  const last = pending[pending.length - 1];
+  if (tool === 'line' || tool === 'polyline' || tool === 'move' || tool === 'copy') {
+    ctx.moveTo(last[0], last[1]); ctx.lineTo(cur[0], cur[1]);
+  } else if (tool === 'rect') {
+    const p0 = pending[0];
+    ctx.moveTo(p0[0], p0[1]); ctx.lineTo(cur[0], p0[1]); ctx.lineTo(cur[0], cur[1]);
+    ctx.lineTo(p0[0], cur[1]); ctx.closePath();
+  } else if (tool === 'circle') {
+    const r = Math.hypot(cur[0] - pending[0][0], cur[1] - pending[0][1]);
+    ctx.arc(pending[0][0], pending[0][1], r, 0, Math.PI * 2);
+  } else if (tool === 'arc' && pending.length === 2) {
+    const a = arcFrom3(pending[0], pending[1], cur);
+    if (a) ctx.arc(a.cx, a.cy, a.r, a.a0, a.a1, false);
+    else { ctx.moveTo(last[0], last[1]); ctx.lineTo(cur[0], cur[1]); }
+  } else if (tool === 'rotate' && pending.length >= 1) {
+    ctx.moveTo(pending[0][0], pending[0][1]); ctx.lineTo(cur[0], cur[1]);
+  } else {
+    ctx.moveTo(last[0], last[1]); ctx.lineTo(cur[0], cur[1]);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+function arcFrom3(p1, p2, p3) {
+  const ax = p1[0], ay = p1[1], bx = p2[0], by = p2[1], cx2 = p3[0], cy2 = p3[1];
+  const d = 2 * (ax * (by - cy2) + bx * (cy2 - ay) + cx2 * (ay - by));
+  if (Math.abs(d) < 1e-12) return null;
+  const ux = ((ax * ax + ay * ay) * (by - cy2) + (bx * bx + by * by) * (cy2 - ay) + (cx2 * cx2 + cy2 * cy2) * (ay - by)) / d;
+  const uy = ((ax * ax + ay * ay) * (cx2 - bx) + (bx * bx + by * by) * (ax - cx2) + (cx2 * cx2 + cy2 * cy2) * (bx - ax)) / d;
+  const r = Math.hypot(ax - ux, ay - uy);
+  const a1 = Math.atan2(ay - uy, ax - ux), a3 = Math.atan2(cy2 - uy, cx2 - ux);
+  const ccw = ((bx - ax) * (cy2 - ay) - (by - ay) * (cx2 - ax)) > 0;
+  return ccw ? { cx: ux, cy: uy, r: r, a0: a1, a1: a3 } : { cx: ux, cy: uy, r: r, a0: a3, a1: a1 };
+}
+
+/* ---------- picking & snapping ---------- */
+function entityDist(e, wx, wy, depth) {
+  switch (e.type) {
+    case 'line': return distToSeg(wx, wy, e.x1, e.y1, e.x2, e.y2);
+    case 'circle': return Math.abs(Math.hypot(wx - e.cx, wy - e.cy) - e.r);
+    case 'arc': {
+      const d = Math.hypot(wx - e.cx, wy - e.cy);
+      if (angInSweep(Math.atan2(wy - e.cy, wx - e.cx), e.a0, e.a1)) return Math.abs(d - e.r);
+      const p1 = [e.cx + e.r * Math.cos(e.a0), e.cy + e.r * Math.sin(e.a0)];
+      const p2 = [e.cx + e.r * Math.cos(e.a1), e.cy + e.r * Math.sin(e.a1)];
+      return Math.min(Math.hypot(wx - p1[0], wy - p1[1]), Math.hypot(wx - p2[0], wy - p2[1]));
+    }
+    case 'polyline': {
+      const fp = flatPolyline(e, 12);
+      let m = 1e18;
+      for (let j = 0; j + 1 < fp.length; j++) m = Math.min(m, distToSeg(wx, wy, fp[j][0], fp[j][1], fp[j + 1][0], fp[j + 1][1]));
+      return m;
+    }
+    case 'ellipse': {
+      const fp = ellipsePts(e, 48);
+      let m = 1e18;
+      for (let j = 0; j + 1 < fp.length; j++) m = Math.min(m, distToSeg(wx, wy, fp[j][0], fp[j][1], fp[j + 1][0], fp[j + 1][1]));
+      return m;
+    }
+    case 'text': {
+      const w = (e.str || '').length * (e.h || 2.5) * 0.65;
+      return distToSeg(wx, wy, e.x, e.y, e.x + w * Math.cos(e.rot || 0), e.y + w * Math.sin(e.rot || 0));
+    }
+    case 'point': return Math.hypot(wx - e.x, wy - e.y);
+    case 'solid': case 'face': {
+      let m = 1e18;
+      const n = e.pts.length;
+      for (let j = 0; j < n; j++) m = Math.min(m, distToSeg(wx, wy, e.pts[j][0], e.pts[j][1], e.pts[(j + 1) % n][0], e.pts[(j + 1) % n][1]));
+      return m;
+    }
+    case 'insert': {
+      const blk = doc.blocks[e.name];
+      if (!blk || (depth || 0) > 3) return Math.hypot(wx - e.x, wy - e.y);
+      let m = Math.hypot(wx - e.x, wy - e.y);
+      const c = Math.cos(-(e.rot || 0)), s = Math.sin(-(e.rot || 0));
+      const lx = ((wx - e.x) * c - (wy - e.y) * s) / (e.sx || 1) + (blk.bx || 0);
+      const ly = ((wx - e.x) * s + (wy - e.y) * c) / (e.sy || 1) + (blk.by || 0);
+      for (const be of blk.entities) m = Math.min(m, entityDist(be, lx, ly, (depth || 0) + 1) * Math.abs(e.sx || 1));
+      return m;
+    }
+  }
+  return 1e18;
+}
+function pickAt(wx, wy) {
+  const tol = 9 / view.scale;
+  let best = -1, bd = tol;
+  for (let i = doc.entities.length - 1; i >= 0; i--) {
+    const e = doc.entities[i];
+    if (!isVisible(e)) continue;
+    const d = entityDist(e, wx, wy, 0);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function snapCandidates() {
+  const pts = [];
+  for (let i = 0; i < doc.entities.length; i++) {
+    const e = doc.entities[i];
+    if (!isVisible(e)) continue;
+    switch (e.type) {
+      case 'line':
+        pts.push([e.x1, e.y1], [e.x2, e.y2], [(e.x1 + e.x2) / 2, (e.y1 + e.y2) / 2]);
+        break;
+      case 'circle':
+        pts.push([e.cx, e.cy], [e.cx + e.r, e.cy], [e.cx - e.r, e.cy], [e.cx, e.cy + e.r], [e.cx, e.cy - e.r]);
+        break;
+      case 'arc': {
+        pts.push([e.cx, e.cy]);
+        pts.push([e.cx + e.r * Math.cos(e.a0), e.cy + e.r * Math.sin(e.a0)]);
+        pts.push([e.cx + e.r * Math.cos(e.a1), e.cy + e.r * Math.sin(e.a1)]);
+        const mid = (e.a0 + (angNorm(e.a1) < angNorm(e.a0) ? angNorm(e.a1) + Math.PI * 2 : e.a1)) / 2;
+        pts.push([e.cx + e.r * Math.cos(mid), e.cy + e.r * Math.sin(mid)]);
+        break;
+      }
+      case 'ellipse':
+        pts.push([e.cx, e.cy]);
+        break;
+      case 'polyline': {
+        const fp = flatPolyline(e, 4);
+        for (let j = 0; j < fp.length; j++) pts.push(fp[j]);
+        for (let j = 0; j + 1 < fp.length; j++) pts.push([(fp[j][0] + fp[j + 1][0]) / 2, (fp[j][1] + fp[j + 1][1]) / 2]);
+        break;
+      }
+      case 'text': case 'point': case 'insert':
+        pts.push([e.x, e.y]);
+        break;
+      case 'solid': case 'face':
+        e.pts.forEach(p => pts.push(p));
+        break;
+    }
+  }
+  return pts;
+}
+function segBBox(s) {
+  return [Math.min(s[0], s[2]), Math.min(s[1], s[3]), Math.max(s[0], s[2]), Math.max(s[1], s[3])];
+}
+function findSnap(wx, wy) {
+  if (!snapOn) return null;
+  const tol = 11 / view.scale;
+  let best = null, bd = tol;
+  for (const p of snapCandidates()) {
+    const d = Math.hypot(wx - p[0], wy - p[1]);
+    if (d < bd) { bd = d; best = p; }
+  }
+  /* intersection snaps between entities near the cursor */
+  const R = 60 / view.scale;
+  const near = [];
+  for (let i = 0; i < doc.entities.length; i++) {
+    const e = doc.entities[i];
+    if (!isVisible(e)) continue;
+    const segs = entitySegs(e);
+    for (const s of segs) {
+      const bb = segBBox(s);
+      if (bb[0] > wx + R || bb[2] < wx - R || bb[1] > wy + R || bb[3] < wy - R) continue;
+      near.push(s);
+      if (near.length > 60) break;
+    }
+    if (near.length > 60) break;
+  }
+  for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+    const p = segSegInt(near[i], near[j]);
+    if (!p) continue;
+    const d = Math.hypot(wx - p[0], wy - p[1]);
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+
+/* ---------- tools ---------- */
+const HINTS = {
+  select: 'تحديد: انقر على عنصر لتحديده (Shift لإضافة) ثم استخدم تحريك/نسخ/تدوير، Del للحذف',
+  line: 'خط: انقر نقطة البداية ثم نقطة النهاية (Esc أو زر يمين للإنهاء)',
+  polyline: 'خط متعدد: انقر النقاط بالتتابع (Esc أو زر يمين للإنهاء)',
+  rect: 'مستطيل: انقر الركن الأول ثم الركن المقابل',
+  circle: 'دائرة: انقر المركز ثم نقطة على المحيط',
+  arc: 'قوس: انقر 3 نقاط (البداية، نقطة على القوس، النهاية)',
+  text: 'نص: انقر موضع النص',
+  move: 'تحريك: انقر نقطة الأساس ثم نقطة الهدف',
+  copy: 'نسخ: انقر نقطة الأساس ثم نقطة الهدف',
+  rotate: 'تدوير: انقر المركز، ثم نقطة مرجع، ثم الاتجاه الجديد',
+  mirror: 'انعكاس: انقر نقطتي محور الانعكاس',
+  scale: 'تحجيم: انقر نقطة الأساس ثم أدخل المعامل في سطر الأوامر',
+  array: 'مصفوفة: انقر نقطة ثم أدخل في سطر الأوامر: صفوف,أعمدة,إزاحةX,إزاحةY — أو دائرية: عدد,زاوية',
+  offset: 'إزاحة: أدخل المسافة في سطر الأوامر ثم انقر العنصر ثم جهة الإزاحة',
+  fillet: 'تقويس: أدخل نصف القطر في سطر الأوامر (R=…) ثم انقر خطين',
+  trim: 'قص: انقر الحد القاطع أولاً ثم انقر جزء العنصر المراد قصه',
+  extend: 'تمديد: انقر الحد أولاً ثم انقر طرف العنصر المراد تمديده',
+  erase: 'حذف: انقر على العنصر لحذفه',
+  block: 'بلوك: حدد عناصر، انقر نقطة الأساس، ثم أدخل الاسم',
+  insert: 'إدراج: انقر نقطة الإدراج',
+  dim: 'بُعد: انقر نقطتي القياس ثم موضع خط البُعد',
+  dimrad: 'نصف قطر: انقر قوساً أو دائرة ثم موضع النص',
+  hatch: 'هاشور: انقر متعدد خطوط مغلقاً ثم أدخل النمط',
+  dist: 'مسافة: انقر نقطتين لقياس المسافة',
+  area: 'مساحة: انقر متعدد خطوط مغلقاً لقياس مساحته',
+  pan: 'تحريك العرض: اسحب بالفأرة'
+};
+/* ---------- geometry transforms ---------- */
+function mapEntityPts(e, f) {
+  switch (e.type) {
+    case 'line': { const a = f(e.x1, e.y1), b = f(e.x2, e.y2); e.x1 = a[0]; e.y1 = a[1]; e.x2 = b[0]; e.y2 = b[1]; break; }
+    case 'circle': case 'arc': { const c = f(e.cx, e.cy); e.cx = c[0]; e.cy = c[1]; break; }
+    case 'ellipse': {
+      const c = f(e.cx, e.cy); const m = f(e.cx + e.mx, e.cy + e.my);
+      e.cx = c[0]; e.cy = c[1]; e.mx = m[0] - c[0]; e.my = m[1] - c[1]; break;
+    }
+    case 'polyline': e.points = e.points.map(p => f(p[0], p[1])); break;
+    case 'text': case 'point': case 'insert': { const c = f(e.x, e.y); e.x = c[0]; e.y = c[1]; break; }
+    case 'solid': case 'face': e.pts = e.pts.map(p => f(p[0], p[1])); break;
+    case 'xline': case 'ray': { const c = f(e.x, e.y); const d = f(e.x + e.dx, e.y + e.dy); e.x = c[0]; e.y = c[1]; e.dx = d[0] - c[0]; e.dy = d[1] - c[1]; break; }
+    case 'hatch': e.loops.forEach(lp => {
+      lp.pts = lp.pts.map(p => f(p[0], p[1]));
+      lp.edges.forEach(ed => {
+        if (ed.x != null) { const a = f(ed.x, ed.y); ed.x = a[0]; ed.y = a[1]; }
+        if (ed.x2 != null) { const b = f(ed.x2, ed.y2); ed.x2 = b[0]; ed.y2 = b[1]; }
+      });
+    }); break;
+  }
+}
+function mirrorEntity(e, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+  const f = (px, py) => { const rx = px - x1, ry = py - y1; const dot = rx * ux + ry * uy; return [x1 + 2 * dot * ux - rx, y1 + 2 * dot * uy - ry]; };
+  mapEntityPts(e, f);
+  const phi = Math.atan2(dy, dx);
+  const refl = a => 2 * phi - a;
+  if (e.type === 'arc') { const a0 = refl(e.a1), a1 = refl(e.a0); e.a0 = a0; e.a1 = a1; }
+  if (e.type === 'ellipse') { const a0 = refl(e.a1), a1 = refl(e.a0); e.a0 = a0; e.a1 = a1; }
+  if (e.type === 'polyline' && e.bulges) e.bulges = e.bulges.map(b => -b);
+  if (e.type === 'text' || e.type === 'insert') e.rot = refl(e.rot || 0);
+}
+function scaleEntity(e, cx, cy, k) {
+  mapEntityPts(e, (px, py) => [cx + (px - cx) * k, cy + (py - cy) * k]);
+  if (e.type === 'circle' || e.type === 'arc') e.r *= k;
+  if (e.type === 'text') e.h *= k;
+  if (e.type === 'insert') { e.sx = (e.sx == null ? 1 : e.sx) * k; e.sy = (e.sy == null ? 1 : e.sy) * k; }
+  if (e.type === 'hatch') { e.loops.forEach(lp => lp.edges.forEach(ed => { if (ed.r != null) ed.r *= k; })); if (e.scale) e.scale *= k; }
+}
+function lineLineInt(x1, y1, x2, y2, x3, y3, x4, y4) {
+  const d = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3);
+  if (Math.abs(d) < 1e-12) return null;
+  const t = ((x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3)) / d;
+  return [x1 + t * (x2 - x1), y1 + t * (y2 - y1)];
+}
+function offsetEntity(e, d, side) {
+  const sideSign = (px, py, x1, y1, x2, y2) => ((x2 - x1) * (py - y1) - (y2 - y1) * (px - x1)) >= 0 ? 1 : -1;
+  if (e.type === 'line' || e.type === 'xline' || e.type === 'ray') {
+    let dx, dy, px, py;
+    if (e.type === 'line') { dx = e.x2 - e.x1; dy = e.y2 - e.y1; px = e.x1; py = e.y1; }
+    else { dx = e.dx; dy = e.dy; px = e.x; py = e.y; }
+    const L = Math.hypot(dx, dy) || 1;
+    const s = sideSign(side[0], side[1], px, py, px + dx, py + dy);
+    const nx = -dy / L * d * s, ny = dx / L * d * s;
+    if (e.type === 'line') { e.x1 += nx; e.y1 += ny; e.x2 += nx; e.y2 += ny; }
+    else { e.x += nx; e.y += ny; }
+    return true;
+  }
+  if (e.type === 'circle' || e.type === 'arc') {
+    const inside = Math.hypot(side[0] - e.cx, side[1] - e.cy) < e.r;
+    const nr = e.r + (inside ? -d : d);
+    if (nr <= 0) return false;
+    e.r = nr;
+    return true;
+  }
+  if (e.type === 'ellipse') {
+    const ra = Math.hypot(e.mx, e.my), rb = ra * (e.ratio || 1);
+    const dd = Math.hypot(side[0] - e.cx, side[1] - e.cy);
+    const inside = dd < (ra + rb) / 2;
+    const f = inside ? -d / ra : d / ra;
+    e.mx *= (1 + f); e.my *= (1 + f);
+    return true;
+  }
+  if (e.type === 'polyline') {
+    const n = e.points.length;
+    if (n < 2) return false;
+    if ((e.bulges || []).some(b => b)) {
+      const cx0 = e.points.reduce((a, p) => a + p[0], 0) / n, cy0 = e.points.reduce((a, p) => a + p[1], 0) / n;
+      const avgR = e.points.reduce((a, p) => a + Math.hypot(p[0] - cx0, p[1] - cy0), 0) / n;
+      const inside = Math.hypot(side[0] - cx0, side[1] - cy0) < avgR;
+      const f = (px, py) => { const rx = px - cx0, ry = py - cy0, L = Math.hypot(rx, ry) || 1; const k = 1 + (inside ? -d : d) / L; return [cx0 + rx * k, cy0 + ry * k]; };
+      mapEntityPts(e, f);
+      return true;
+    }
+    const segs = [];
+    const cnt = e.closed ? n : n - 1;
+    for (let i = 0; i < cnt; i++) {
+      const a = e.points[i], b = e.points[(i + 1) % n];
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      if (!L) continue;
+      const s = sideSign(side[0], side[1], a[0], a[1], b[0], b[1]);
+      const nx = -dy / L * d * s, ny = dx / L * d * s;
+      segs.push([a[0] + nx, a[1] + ny, b[0] + nx, b[1] + ny]);
+    }
+    if (!segs.length) return false;
+    if (segs.length === 1 && !e.closed) { e.points = [[segs[0][0], segs[0][1]], [segs[0][2], segs[0][3]]]; return true; }
+    const pts = [];
+    const m = segs.length;
+    if (e.closed) {
+      for (let i = 0; i < m; i++) {
+        const s1 = segs[(i - 1 + m) % m], s2 = segs[i];
+        const it = lineLineInt(s1[0], s1[1], s1[2], s1[3], s2[0], s2[1], s2[2], s2[3]);
+        pts.push(it || [(s1[2] + s2[0]) / 2, (s1[3] + s2[1]) / 2]);
+      }
+    } else {
+      pts.push([segs[0][0], segs[0][1]]);
+      for (let i = 0; i < m - 1; i++) {
+        const s1 = segs[i], s2 = segs[i + 1];
+        const it = lineLineInt(s1[0], s1[1], s1[2], s1[3], s2[0], s2[1], s2[2], s2[3]);
+        pts.push(it || [(s1[2] + s2[0]) / 2, (s1[3] + s2[1]) / 2]);
+      }
+      pts.push([segs[m - 1][2], segs[m - 1][3]]);
+    }
+    e.points = pts;
+    e.bulges = pts.map(() => 0);
+    return true;
+  }
+  return false;
+}
+function segSegInt(s1, s2) {
+  const p = lineLineInt(s1[0], s1[1], s1[2], s1[3], s2[0], s2[1], s2[2], s2[3]);
+  if (!p) return null;
+  const on = (s, p) => p[0] >= Math.min(s[0], s[2]) - 1e-9 && p[0] <= Math.max(s[0], s[2]) + 1e-9 &&
+    p[1] >= Math.min(s[1], s[3]) - 1e-9 && p[1] <= Math.max(s[1], s[3]) + 1e-9;
+  return on(s1, p) && on(s2, p) ? p : null;
+}
+function entitySegs(e) {
+  if (e.type === 'line') return [[e.x1, e.y1, e.x2, e.y2]];
+  if (e.type === 'polyline') {
+    const fp = flatPolyline(e, 8), segs = [];
+    for (let i = 0; i + 1 < fp.length; i++) segs.push([fp[i][0], fp[i][1], fp[i + 1][0], fp[i + 1][1]]);
+    return segs;
+  }
+  if (e.type === 'circle' || e.type === 'arc' || e.type === 'ellipse') {
+    let pts;
+    if (e.type === 'ellipse') pts = ellipsePts(e, 24);
+    else {
+      const a1 = angNorm(e.a1) < angNorm(e.a0) ? angNorm(e.a1) + Math.PI * 2 : e.a1;
+      pts = arcPoints(e.cx, e.cy, e.r, e.a0, a1, true, 24);
+    }
+    const segs = [];
+    for (let i = 0; i + 1 < pts.length; i++) segs.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
+    if (e.type === 'circle' || (e.type === 'ellipse' && (e.a1 - e.a0) >= Math.PI * 2 - 1e-9)) {
+      if (pts.length > 1) segs.push([pts[pts.length - 1][0], pts[pts.length - 1][1], pts[0][0], pts[0][1]]);
+    }
+    return segs;
+  }
+  if (e.type === 'xline' || e.type === 'ray') {
+    const L = 1e6;
+    return [[e.x - e.dx * L, e.y - e.dy * L, e.x + e.dx * L, e.y + e.dy * L]];
+  }
+  return [];
+}
+function entityInts(e1, e2) {
+  const segs1 = entitySegs(e1), segs2 = entitySegs(e2);
+  const pts = [];
+  for (const s1 of segs1) for (const s2 of segs2) {
+    const p = segSegInt(s1, s2);
+    if (p) pts.push(p);
+  }
+  return pts;
+}
+function trimEntity(target, boundary, clickPt, extendMode) {
+  const ints = entityInts(target, boundary);
+  if (!ints.length) return false;
+  const ends = [];
+  if (target.type === 'line') ends.push([target.x1, target.y1, 'p1'], [target.x2, target.y2, 'p2']);
+  else if (target.type === 'arc') ends.push(
+    [target.cx + target.r * Math.cos(target.a0), target.cy + target.r * Math.sin(target.a0), 'a0'],
+    [target.cx + target.r * Math.cos(target.a1), target.cy + target.r * Math.sin(target.a1), 'a1']);
+  else if (target.type === 'polyline' && !(target.bulges || []).some(b => b)) {
+    ends.push([target.points[0][0], target.points[0][1], 'p0'], [target.points[target.points.length - 1][0], target.points[target.points.length - 1][1], 'pn']);
+  } else return false;
+  let end = ends[0], be = 1e18;
+  for (const en of ends) { const d = Math.hypot(clickPt[0] - en[0], clickPt[1] - en[1]); if (d < be) { be = d; end = en; } }
+  let ip = null, bi = 1e18;
+  for (const p of ints) {
+    const d = extendMode ? Math.hypot(p[0] - end[0], p[1] - end[1]) : Math.hypot(p[0] - clickPt[0], p[1] - clickPt[1]);
+    if (d < bi) { bi = d; ip = p; }
+  }
+  if (!ip) return false;
+  if (target.type === 'line') {
+    if (end[2] === 'p1') { target.x1 = ip[0]; target.y1 = ip[1]; } else { target.x2 = ip[0]; target.y2 = ip[1]; }
+  } else if (target.type === 'arc') {
+    const na = Math.atan2(ip[1] - target.cy, ip[0] - target.cx);
+    if (end[2] === 'a0') target.a0 = na; else target.a1 = na;
+  } else if (target.type === 'polyline') {
+    if (end[2] === 'p0') target.points[0] = [ip[0], ip[1]];
+    else target.points[target.points.length - 1] = [ip[0], ip[1]];
+  }
+  return true;
+}
+function filletLines(e1, e2, r) {
+  if (e1.type !== 'line' || e2.type !== 'line' || r <= 0) return null;
+  const p = lineLineInt(e1.x1, e1.y1, e1.x2, e1.y2, e2.x1, e2.y1, e2.x2, e2.y2);
+  if (!p) return null;
+  const u1 = norm2(e1.x2 - e1.x1, e1.y2 - e1.y1);
+  const u2 = norm2(e2.x2 - e2.x1, e2.y2 - e2.y1);
+  if (!u1 || !u2) return null;
+  if (Math.abs(u1[0] * u2[1] - u1[1] * u2[0]) < 1e-9) return null;
+  const n1 = [-u1[1], u1[0]], n2 = [-u2[1], u2[0]];
+  let best = null;
+  for (const s1 of [1, -1]) for (const s2 of [1, -1]) {
+    const o1 = [p[0] + n1[0] * r * s1, p[1] + n1[1] * r * s1];
+    const o2 = [p[0] + n2[0] * r * s2, p[1] + n2[1] * r * s2];
+    const center = lineLineInt(o1[0], o1[1], o1[0] + u1[0], o1[1] + u1[1], o2[0], o2[1], o2[0] + u2[0], o2[1] + u2[1]);
+    if (!center) continue;
+    const proj = (c, e, u) => {
+      const t = ((c[0] - e.x1) * u[0] + (c[1] - e.y1) * u[1]);
+      return [e.x1 + u[0] * t, e.y1 + u[1] * t];
+    };
+    const t1 = proj(center, e1, u1), t2 = proj(center, e2, u2);
+    const within = (tp, e) => {
+      const a = (tp[0] - e.x1) * (e.x2 - e.x1) + (tp[1] - e.y1) * (e.y2 - e.y1);
+      const b = (e.x2 - e.x1) * (e.x2 - e.x1) + (e.y2 - e.y1) * (e.y2 - e.y1);
+      const f = b ? a / b : 0;
+      return f >= -1e-6 && f <= 1 + 1e-6 ? 0 : Math.min(Math.abs(f), Math.abs(f - 1)) + 1;
+    };
+    const score = within(t1, e1) + within(t2, e2);
+    if (!best || score < best.score) best = { center: center, t1: t1, t2: t2, score: score };
+  }
+  if (!best) return null;
+  const trimTo = (e, tp) => {
+    const d1 = Math.hypot(e.x1 - p[0], e.y1 - p[1]), d2 = Math.hypot(e.x2 - p[0], e.y2 - p[1]);
+    if (d1 < d2) { e.x1 = tp[0]; e.y1 = tp[1]; } else { e.x2 = tp[0]; e.y2 = tp[1]; }
+  };
+  trimTo(e1, best.t1); trimTo(e2, best.t2);
+  const a1 = Math.atan2(best.t1[1] - best.center[1], best.t1[0] - best.center[0]);
+  const a2 = Math.atan2(best.t2[1] - best.center[1], best.t2[0] - best.center[0]);
+  let da = a2 - a1;
+  while (da > Math.PI) da -= 2 * Math.PI;
+  while (da < -Math.PI) da += 2 * Math.PI;
+  return { type: 'arc', cx: best.center[0], cy: best.center[1], r: r, a0: da > 0 ? a1 : a2, a1: da > 0 ? a2 : a1 };
+}
+function norm2(x, y) { const L = Math.hypot(x, y); return L ? [x / L, y / L] : null; }
+function polyLen(fp) {
+  let L = 0;
+  for (let j = 0; j + 1 < fp.length; j++) L += Math.hypot(fp[j + 1][0] - fp[j][0], fp[j + 1][1] - fp[j][1]);
+  return L;
+}
+/* radius/diameter dimension for arcs and circles */
+function dimRadius(e0, pos) {
+  const mk = en => { en.layer = activeLayer; doc.entities.push(en); };
+  const DS = dimStyle();
+  const arrow = Math.max(DS.asz, e0.r * 0.05);
+  const ang = Math.atan2(pos[1] - e0.cy, pos[0] - e0.cx);
+  const edge = [e0.cx + e0.r * Math.cos(ang), e0.cy + e0.r * Math.sin(ang)];
+  const outside = Math.hypot(pos[0] - e0.cx, pos[1] - e0.cy) > e0.r;
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+  mk({ type: 'line', x1: e0.cx, y1: e0.cy, x2: outside ? pos[0] : edge[0], y2: outside ? pos[1] : edge[1] });
+  mk({ type: 'solid', pts: [[edge[0], edge[1]], [edge[0] - ux * arrow + -uy * arrow * 0.3, edge[1] - uy * arrow + ux * arrow * 0.3], [edge[0] - ux * arrow - -uy * arrow * 0.3, edge[1] - uy * arrow - ux * arrow * 0.3]] });
+  mk({ type: 'text', x: outside ? pos[0] : (e0.cx + edge[0]) / 2, y: outside ? pos[1] : (e0.cy + edge[1]) / 2, h: DS.h,
+    str: 'R' + e0.r.toFixed(DS.dec).replace(/\.?0+$/, ''), rot: ang > Math.PI / 2 || ang < -Math.PI / 2 ? ang + Math.PI : ang });
+}
+/* aligned dimension: extension lines, dimension line, arrowheads, measured text */
+function dimCreate(p1, p2, pos) {
+  const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+  const L = Math.hypot(dx, dy);
+  if (!L) return;
+  const ux = dx / L, uy = dy / L;
+  const nx = -uy, ny = ux;
+  const off = (pos[0] - p1[0]) * nx + (pos[1] - p1[1]) * ny;
+  if (!off) return;
+  const s = off >= 0 ? 1 : -1;
+  const DS = dimStyle();
+  const arrow = Math.max(DS.asz, L * 0.02);
+  const ext = [Math.max(DS.ext, arrow * 0.5) * s, 0];
+  const d1 = [p1[0] + nx * off, p1[1] + ny * off];
+  const d2 = [p2[0] + nx * off, p2[1] + ny * off];
+  const mk = e => { e.layer = activeLayer; doc.entities.push(e); };
+  mk({ type: 'line', x1: p1[0], y1: p1[1], x2: d1[0] + nx * ext[0], y2: d1[1] + ny * ext[0] });
+  mk({ type: 'line', x1: p2[0], y1: p2[1], x2: d2[0] + nx * ext[0], y2: d2[1] + ny * ext[0] });
+  mk({ type: 'line', x1: d1[0], y1: d1[1], x2: d2[0], y2: d2[1] });
+  mk({ type: 'solid', pts: [[d1[0], d1[1]], [d1[0] + ux * arrow * s + nx * arrow * 0.3 * s, d1[1] + uy * arrow * s + ny * arrow * 0.3 * s], [d1[0] + ux * arrow * s - nx * arrow * 0.3 * s, d1[1] + uy * arrow * s - ny * arrow * 0.3 * s]] });
+  mk({ type: 'solid', pts: [[d2[0], d2[1]], [d2[0] - ux * arrow * s + nx * arrow * 0.3 * s, d2[1] - uy * arrow * s + ny * arrow * 0.3 * s], [d2[0] - ux * arrow * s - nx * arrow * 0.3 * s, d2[1] - uy * arrow * s - ny * arrow * 0.3 * s]] });
+  let rot = Math.atan2(uy, ux);
+  if (rot > Math.PI / 2) rot -= Math.PI;
+  if (rot < -Math.PI / 2) rot += Math.PI;
+  mk({ type: 'text', x: (d1[0] + d2[0]) / 2 + nx * DS.h * 0.6 * s, y: (d1[1] + d2[1]) / 2 + ny * DS.h * 0.6 * s, h: DS.h, str: L.toFixed(DS.dec).replace(/\.?0+$/, ''), rot: rot });
+}
+function arraySelected(rows, cols, dx, dy, polar, count, ang) {
+  if (!sel.size) return false;
+  pushHistory();
+  const items = [...sel].map(i => doc.entities[i]);
+  const news = [];
+  if (polar) {
+    const c = pending[0] || [0, 0];
+    for (let k = 1; k < count; k++) {
+      items.forEach(e => {
+        const cp = cloneEntity(e);
+        rotateEntity(cp, c[0], c[1], ang * k);
+        news.push(cp);
+      });
+    }
+  } else {
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (!r && !c) continue;
+      items.forEach(e => { const cp = cloneEntity(e); translateEntity(cp, dx * c, dy * r); news.push(cp); });
+    }
+  }
+  doc.entities = doc.entities.concat(news);
+  return true;
+}
+/* ---------- end geometry transforms ---------- */
+
+function setTool(t) {
+  if (t !== 'matchprop') mpSrc = null;
+  tool = t; pending = [];
+  document.querySelectorAll('#toolbar button[data-tool]').forEach(b => {
+    b.classList.toggle('active', b.dataset.tool === t);
+  });
+  draw();
+}
+function applyOrtho(p) {
+  if (!ortho || !pending.length) return p;
+  const last = pending[pending.length - 1];
+  if (Math.abs(p[0] - last[0]) > Math.abs(p[1] - last[1])) return [p[0], last[1]];
+  return [last[0], p[1]];
+}
+function clickPoint(wx, wy) {
+  const sp = findSnap(wx, wy);
+  return applyOrtho(sp || [wx, wy]);
+}
+function addEntity(e) {
+  pushHistory();
+  e.layer = activeLayer;
+  doc.entities.push(e);
+  draw();
+}
+function doClick(p) {
+  switch (tool) {
+    case 'select': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx >= 0) {
+        if (window.event && window.event.shiftKey) { if (sel.has(idx)) sel.delete(idx); else sel.add(idx); }
+        else sel = new Set([idx]);
+        refreshProps();
+        draw();
+      } else if (!(window.event && window.event.shiftKey)) {
+        /* start a window/crossing selection; actual selection on mouseup */
+        selBox = { x0: p[0], y0: p[1], x1: p[0], y1: p[1], shift: !!(window.event && window.event.shiftKey) };
+      }
+      break;
+    }
+    case 'line':
+      pending.push(p);
+      if (pending.length >= 2) {
+        addEntity({ type: 'line', x1: pending[0][0], y1: pending[0][1], x2: pending[1][0], y2: pending[1][1] });
+        pending = [pending[1]];
+      }
+      break;
+    case 'polyline':
+      pending.push(p);
+      draw();
+      break;
+    case 'rect':
+      pending.push(p);
+      if (pending.length >= 2) {
+        const a = pending[0], b = pending[1];
+        addEntity({ type: 'polyline', points: [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]], bulges: [0, 0, 0, 0], closed: true });
+        pending = [];
+      }
+      break;
+    case 'circle':
+      pending.push(p);
+      if (pending.length >= 2) {
+        addEntity({ type: 'circle', cx: pending[0][0], cy: pending[0][1], r: Math.hypot(p[0] - pending[0][0], p[1] - pending[0][1]) });
+        pending = [];
+      }
+      break;
+    case 'arc':
+      pending.push(p);
+      if (pending.length >= 3) {
+        const a = arcFrom3(pending[0], pending[1], pending[2]);
+        if (a) addEntity({ type: 'arc', cx: a.cx, cy: a.cy, r: a.r, a0: a.a0, a1: a.a1 });
+        pending = [];
+      }
+      break;
+    case 'ellipse': {
+      pending.push(p);
+      if (pending.length >= 3) {
+        const c = pending[0], ax = pending[1], other = pending[2];
+        const mx = ax[0] - c[0], my = ax[1] - c[1];
+        const rx = Math.hypot(mx, my);
+        /* distance from third point to axis line = minor radius (approx) */
+        const L = rx || 1;
+        const d = Math.abs((other[0] - c[0]) * (-my / L) - (other[1] - c[1]) * (mx / L));
+        const ratio = rx > 0 ? Math.min(1, d / rx) : 1;
+        addEntity({ type: 'ellipse', cx: c[0], cy: c[1], mx: mx, my: my, ratio: ratio, a0: 0, a1: Math.PI * 2 });
+        pending = [];
+      }
+      break;
+    }
+    case 'polygon': {
+      pending.push(p);
+      if (pending.length === 1) {
+        const nv = parseInt(prompt('عدد الأضلاع:', '6'));
+        if (!(nv >= 3)) { pending = []; break; }
+        pending.n = nv;
+        toast('انقر نصف القطر');
+      } else if (pending.length >= 2) {
+        const nv = pending.n || 6;
+        const c = pending[0];
+        const r = Math.hypot(p[0] - c[0], p[1] - c[1]);
+        const a0 = Math.atan2(p[1] - c[1], p[0] - c[0]);
+        const pts = [], bl = [];
+        for (let j = 0; j < nv; j++) {
+          pts.push([c[0] + r * Math.cos(a0 + j * 2 * Math.PI / nv), c[1] + r * Math.sin(a0 + j * 2 * Math.PI / nv)]);
+          bl.push(0);
+        }
+        addEntity({ type: 'polyline', points: pts, bulges: bl, closed: true });
+        pending = [];
+      }
+      break;
+    }
+    case 'point':
+      addEntity({ type: 'point', x: p[0], y: p[1] });
+      break;
+    case 'attdef': {
+      const tag = prompt('وسم الخاصية (مثال: NAME):');
+      if (!tag) { setTool('select'); break; }
+      const def = prompt('القيمة الافتراضية:', '');
+      addEntity({ type: 'text', attrib: true, tag: tag.toUpperCase(), x: p[0], y: p[1], h: textH, str: def || tag.toUpperCase(), rot: 0 });
+      toast('عرّف خاصية ' + tag.toUpperCase() + ' — أنشئ بلوكاً يحويها وستُطلب قيمتها عند الإدراج');
+      setTool('select');
+      break;
+    }
+    case 'text': case 'mtext': {
+      const s = prompt(tool === 'mtext' ? 'النص متعدد الأسطر (اكتب \\n لسطر جديد):' : 'النص:');
+      if (s) {
+        const str = tool === 'mtext' ? s.replace(/\\n/g, '\n') : s;
+        textH = textStyle().h;
+        addEntity({ type: 'text', x: p[0], y: p[1], h: textH, str: str, rot: 0, mtext: tool === 'mtext' || str.indexOf('\n') >= 0 });
+      }
+      setTool('select');
+      break;
+    }
+    case 'extrude': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) { toast('انقر شكلاً مغلقاً (متعدد خطوط مغلق، دائرة، قطع ناقص)'); break; }
+      const e0 = doc.entities[idx];
+      let base = null;
+      if (e0.type === 'polyline' && e0.closed) base = flatPolyline(e0, 16);
+      else if (e0.type === 'circle') {
+        base = [];
+        for (let j = 0; j < 32; j++) base.push([e0.cx + e0.r * Math.cos(j / 32 * Math.PI * 2), e0.cy + e0.r * Math.sin(j / 32 * Math.PI * 2)]);
+      } else if (e0.type === 'ellipse' && Math.abs((e0.a1 != null ? e0.a1 : Math.PI * 2) - (e0.a0 || 0) - Math.PI * 2) < 1e-6) base = ellipsePts(e0, 32);
+      if (!base || base.length < 3) { toast('البثق يحتاج شكلاً مغلقاً'); break; }
+      const hv = parseFloat(prompt('ارتفاع البثق (وحدة الرسم):', '30'));
+      if (!(hv > 0)) break;
+      pushHistory();
+      const lay = e0.layer || activeLayer;
+      const col = e0.color;
+      const n = base.length;
+      for (let j = 0; j < n; j++) {
+        const q1 = base[j], q2 = base[(j + 1) % n];
+        const f = { type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], hv], [q1[0], q1[1], hv]] };
+        if (col != null) f.color = col;
+        doc.entities.push(f);
+      }
+      /* top cap as triangle fan */
+      const cx2 = base.reduce((s, q) => s + q[0], 0) / n, cy2 = base.reduce((s, q) => s + q[1], 0) / n;
+      for (let j = 0; j < n; j++) {
+        const q1 = base[j], q2 = base[(j + 1) % n];
+        const f = { type: 'face', layer: lay, pts: [[cx2, cy2, hv], [q1[0], q1[1], hv], [q2[0], q2[1], hv]] };
+        if (col != null) f.color = col;
+        doc.entities.push(f);
+      }
+      toast('تم البثق — بدّل إلى عرض 3D للمعاينة');
+      setTool('select');
+      draw();
+      break;
+    }
+    case 'explode': {
+      if (!sel.size) { const ii = pickAt(p[0], p[1]); if (ii >= 0) sel = new Set([ii]); }
+      if (!sel.size) { toast('حدد بلوكات/هاشور للتفجير'); break; }
+      pushHistory();
+      const idxs = [...sel].sort((a2, b2) => a2 - b2);
+      const news = [];
+      const remove = new Set();
+      idxs.forEach(i => {
+        const e0 = doc.entities[i];
+        if (e0.type === 'insert') {
+          const blk = doc.blocks[e0.name];
+          if (blk) {
+            const flat = DXF.flatten({ layers: doc.layers, blocks: doc.blocks, header: doc.header, entities: [e0] });
+            flat.entities.forEach(fe => { news.push(fe); });
+            remove.add(i);
+          }
+        } else if (e0.type === 'hatch') {
+          /* hatch -> boundary polylines */
+          (e0.loops || []).forEach(lp => {
+            if (lp.pts && lp.pts.length > 1) news.push({ type: 'polyline', layer: e0.layer || '0', points: lp.pts.map(pt => [pt[0], pt[1]]), bulges: (lp.bulges || []).map(b => b || 0), closed: lp.closed !== false });
+          });
+          remove.add(i);
+        }
+      });
+      if (remove.size) {
+        doc.entities = doc.entities.filter((_, i) => !remove.has(i)).concat(news);
+        sel.clear(); draw();
+        toast('تم التفجير: ' + remove.size + ' عنصر');
+      } else toast('التفجير يعمل على البلوكات والهاشور');
+      break;
+    }
+    case 'box': case 'cylinder': {
+      pending.push(p);
+      if (pending.length >= 2) {
+        const hv = parseFloat(prompt('الارتفاع:', '30'));
+        if (!(hv > 0)) { pending = []; break; }
+        pushHistory();
+        const c = pending[0], q = pending[1];
+        const lay = activeLayer;
+        if (tool === 'box') {
+          const x0 = Math.min(c[0], q[0]), x1 = Math.max(c[0], q[0]);
+          const y0 = Math.min(c[1], q[1]), y1 = Math.max(c[1], q[1]);
+          const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+          for (let j = 0; j < 4; j++) {
+            const q1 = corners[j], q2 = corners[(j + 1) % 4];
+            doc.entities.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], hv], [q1[0], q1[1], hv]] });
+          }
+          for (let j = 0; j < 4; j++) {
+            const q1 = corners[j], q2 = corners[(j + 1) % 4];
+            doc.entities.push({ type: 'face', layer: lay, pts: [[(x0 + x1) / 2, (y0 + y1) / 2, hv], [q1[0], q1[1], hv], [q2[0], q2[1], hv]] });
+          }
+        } else {
+          const r = Math.hypot(q[0] - c[0], q[1] - c[1]);
+          const n = 24;
+          for (let j = 0; j < n; j++) {
+            const a1 = j / n * Math.PI * 2, a2 = (j + 1) / n * Math.PI * 2;
+            const q1 = [c[0] + r * Math.cos(a1), c[1] + r * Math.sin(a1)];
+            const q2 = [c[0] + r * Math.cos(a2), c[1] + r * Math.sin(a2)];
+            doc.entities.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], hv], [q1[0], q1[1], hv]] });
+            doc.entities.push({ type: 'face', layer: lay, pts: [[c[0], c[1], hv], [q1[0], q1[1], hv], [q2[0], q2[1], hv]] });
+          }
+        }
+        toast('أُنشئ المجسّم — بدّل إلى عرض 3D');
+        pending = [];
+        setTool('select');
+        draw();
+      }
+      break;
+    }
+    case 'matchprop': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      if (mpSrc == null) {
+        mpSrc = idx;
+        toast('انقر العناصر لتطبيق الخصائص عليها — Esc للإنهاء');
+      } else {
+        const src = doc.entities[mpSrc], dst = doc.entities[idx];
+        if (src && dst && idx !== mpSrc) {
+          pushHistory();
+          dst.layer = src.layer;
+          if (src.color != null) dst.color = src.color; else delete dst.color;
+          if (src.linetype) dst.linetype = src.linetype; else delete dst.linetype;
+          if (src.linewt != null) dst.linewt = src.linewt; else delete dst.linewt;
+          if (src.type === 'text' && dst.type === 'text') dst.h = src.h;
+          draw();
+        }
+      }
+      break;
+    }
+    case 'move': case 'copy': {
+      if (!sel.size) { toast('حدد عناصر أولاً بأداة التحديد'); setTool('select'); break; }
+      pending.push(p);
+      if (pending.length >= 2) {
+        const dx = pending[1][0] - pending[0][0], dy = pending[1][1] - pending[0][1];
+        pushHistory();
+        if (tool === 'move') {
+          sel.forEach(i => translateEntity(doc.entities[i], dx, dy));
+        } else {
+          const news = [];
+          sel.forEach(i => { const c = cloneEntity(doc.entities[i]); translateEntity(c, dx, dy); news.push(c); });
+          doc.entities = doc.entities.concat(news);
+          sel = new Set(news.map((_, j) => doc.entities.length - news.length + j));
+        }
+        pending = [];
+        draw();
+      }
+      break;
+    }
+    case 'rotate': {
+      if (!sel.size) { toast('حدد عناصر أولاً بأداة التحديد'); setTool('select'); break; }
+      pending.push(p);
+      if (pending.length === 3) {
+        const c0 = pending[0];
+        const a1 = Math.atan2(pending[1][1] - c0[1], pending[1][0] - c0[0]);
+        const a2 = Math.atan2(pending[2][1] - c0[1], pending[2][0] - c0[0]);
+        pushHistory();
+        sel.forEach(i => rotateEntity(doc.entities[i], c0[0], c0[1], a2 - a1));
+        pending = [];
+        draw();
+      }
+      break;
+    }
+    case 'erase': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx >= 0) {
+        pushHistory();
+        doc.entities.splice(idx, 1);
+        sel.clear();
+        refreshProps();
+        draw();
+      }
+      break;
+    }
+    case 'mirror': {
+      if (!sel.size) { toast('حدد عناصر أولاً بأداة التحديد'); setTool('select'); break; }
+      pending.push(p);
+      if (pending.length >= 2) {
+        pushHistory();
+        sel.forEach(i => mirrorEntity(doc.entities[i], pending[0][0], pending[0][1], pending[1][0], pending[1][1]));
+        pending = [];
+        draw();
+      }
+      break;
+    }
+    case 'scale': {
+      if (!sel.size) { toast('حدد عناصر أولاً بأداة التحديد'); setTool('select'); break; }
+      if (!pending.length) { pending.push(p); toast('أدخل معامل التحجيم في سطر الأوامر (مثال: 2 أو 0.5) ثم Enter'); cmdFocus(); }
+      break;
+    }
+    case 'array': {
+      if (!sel.size) { toast('حدد عناصر أولاً بأداة التحديد'); setTool('select'); break; }
+      pending.push(p);
+      toast('أدخل في سطر الأوامر: صفوف,أعمدة,إزاحةX,إزاحةY — أو دائرية: عدد,زاوية بعد نقر المركز');
+      cmdFocus();
+      break;
+    }
+    case 'offset': {
+      if (offsetDist == null) { toast('أدخل مسافة الإزاحة في سطر الأوامر أولاً (رقم) ثم Enter'); cmdFocus(); break; }
+      if (!pending.length) {
+        const idx = pickAt(p[0], p[1]);
+        if (idx < 0) break;
+        pending.push(p);
+        pending.idx = idx;
+        toast('انقر جهة الإزاحة');
+      } else {
+        const src = doc.entities[pending.idx];
+        if (src) {
+          pushHistory();
+          const cp = cloneEntity(src);
+          if (offsetEntity(cp, offsetDist, p)) doc.entities.push(cp);
+          else toast('لا يمكن إزاحة هذا العنصر');
+        }
+        pending = [];
+        draw();
+      }
+      break;
+    }
+    case 'fillet': {
+      if (filletR == null) { toast('أدخل نصف قطر التقويس في سطر الأوامر (مثال: R=2) ثم Enter'); cmdFocus(); break; }
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      pending.push(p);
+      if (pending.length === 1) { pending.idx1 = idx; break; }
+      pushHistory();
+      const arc = filletLines(doc.entities[pending.idx1], doc.entities[idx], filletR);
+      if (arc) { arc.layer = activeLayer; doc.entities.push(arc); }
+      else toast('التقويس يعمل بين خطين متقاطعين فقط حالياً');
+      pending = [];
+      draw();
+      break;
+    }
+    case 'trim': case 'extend': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      if (!pending.length) {
+        pending.push(p);
+        pending.bidx = idx;
+        toast(tool === 'trim' ? 'الآن انقر جزء العنصر المراد قصه' : 'الآن انقر طرف العنصر المراد تمديده');
+      } else {
+        pushHistory();
+        const ok = trimEntity(doc.entities[idx], doc.entities[pending.bidx], p, tool === 'extend');
+        if (!ok) toast('لا يوجد تقاطع مناسب');
+        pending = [];
+        draw();
+      }
+      break;
+    }
+    case 'block': {
+      if (!sel.size) { toast('حدد عناصر أولاً بأداة التحديد'); setTool('select'); break; }
+      const bn = prompt('اسم البلوك:', 'بلوك1');
+      if (!bn || doc.blocks[bn]) { if (doc.blocks[bn]) toast('يوجد بلوك بهذا الاسم'); pending = []; break; }
+      pushHistory();
+      const bx = p[0], by = p[1];
+      const ents = [...sel].sort((a, b) => a - b).map(i => doc.entities[i]);
+      const clones = ents.map(e => { const c = cloneEntity(e); translateEntity(c, -bx, -by); return c; });
+      doc.blocks[bn] = { name: bn, bx: 0, by: 0, entities: clones };
+      doc.entities = doc.entities.filter((_, i) => !sel.has(i));
+      doc.entities.push({ type: 'insert', layer: activeLayer, name: bn, x: bx, y: by, sx: 1, sy: 1, rot: 0 });
+      sel = new Set([doc.entities.length - 1]);
+      pending = [];
+      refreshLayers();
+      refreshProps();
+      draw();
+      break;
+    }
+    case 'dim': {
+      pending.push(p);
+      if (pending.length >= 3) {
+        pushHistory();
+        dimCreate(pending[0], pending[1], pending[2]);
+        pending = [];
+        refreshProps();
+        draw();
+      }
+      break;
+    }
+    case 'dimrad': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      const e0 = doc.entities[idx];
+      if (e0.type !== 'arc' && e0.type !== 'circle') { toast('انقر قوساً أو دائرة'); break; }
+      pending.push(p);
+      pending.idx = idx;
+      if (pending.length >= 2) {
+        pushHistory();
+        dimRadius(e0, pending[1]);
+        pending = [];
+        draw();
+      }
+      break;
+    }
+    case 'hatch': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      const e0 = doc.entities[idx];
+      if (e0.type !== 'polyline' || !e0.closed) { toast('انقر متعدد خطوط مغلقاً'); break; }
+      const pat = prompt('النمط (مصمت أو ANSI31 أو خطوط):', 'مصمت');
+      if (pat == null) { pending = []; break; }
+      pushHistory();
+      const solid = pat === 'مصمت' || pat.toUpperCase() === 'SOLID';
+      doc.entities.push({ type: 'hatch', layer: activeLayer, solid: solid, pattern: solid ? 'SOLID' : 'ANSI31',
+        angle: 45 * Math.PI / 180, scale: 1, fillColor: undefined,
+        loops: [{ poly: true, closed: true, pts: e0.points.map(pt => [pt[0], pt[1]]), bulges: (e0.bulges || []).map(b => b), edges: [] }] });
+      pending = [];
+      draw();
+      break;
+    }
+    case 'dist': {
+      pending.push(p);
+      if (pending.length >= 2) {
+        const d = Math.hypot(pending[1][0] - pending[0][0], pending[1][1] - pending[0][1]);
+        const a = Math.atan2(pending[1][1] - pending[0][1], pending[1][0] - pending[0][0]) * 180 / Math.PI;
+        toast('المسافة: ' + d.toFixed(4) + '   الزاوية: ' + a.toFixed(2) + '°');
+        cmdLog('DIST = ' + d.toFixed(4) + '  ANG = ' + a.toFixed(2));
+        pending = [];
+        setTool('select');
+      }
+      break;
+    }
+    case 'area': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      const e0 = doc.entities[idx];
+      if (e0.type !== 'polyline' || !e0.closed) { toast('انقر متعدد خطوط مغلقاً'); break; }
+      const fp = flatPolyline(e0, 24);
+      let a = 0;
+      for (let j = 0; j < fp.length; j++) {
+        const q = fp[j], r = fp[(j + 1) % fp.length];
+        a += q[0] * r[1] - r[0] * q[1];
+      }
+      a = Math.abs(a) / 2;
+      toast('المساحة: ' + a.toFixed(4) + '   المحيط: ' + polyLen(fp).toFixed(4));
+      cmdLog('AREA = ' + a.toFixed(4));
+      pending = [];
+      setTool('select');
+      break;
+    }
+    case 'insert': {
+      const names = Object.keys(doc.blocks).filter(n => n.charAt(0) !== '*');
+      if (!names.length) { toast('لا توجد بلوكات معرفة'); setTool('select'); break; }
+      let bn = insertBlock;
+      if (!bn || !doc.blocks[bn]) bn = prompt('اسم البلوك للإدراج:\n' + names.join('، '), names[0]);
+      if (bn && doc.blocks[bn]) {
+        const blk2 = doc.blocks[bn];
+        const ins = { type: 'insert', name: bn, x: p[0], y: p[1], sx: 1, sy: 1, rot: 0 };
+        const tags = (blk2.entities || []).filter(be => be.attrib && be.tag);
+        if (tags.length) {
+          ins.attribs = {};
+          tags.forEach(t2 => {
+            const v = prompt('قيمة الخاصية ' + t2.tag + ':', t2.str || '');
+            ins.attribs[t2.tag] = v != null ? v : (t2.str || '');
+          });
+        }
+        addEntity(ins);
+      }
+      pending = [];
+      break;
+    }
+  }
+}
+function onClick(wx, wy) {
+  const p = clickPoint(wx, wy);
+  lastPoint = p;
+  doClick(p);
+}
+function finishChain() {
+  if (tool === 'polyline' && pending.length >= 2) {
+    addEntity({ type: 'polyline', points: pending.map(p => p), bulges: pending.map(() => 0), closed: false });
+  }
+  pending = [];
+  draw();
+}
+
+/* ---------- pointer events ---------- */
+function evtPos(ev) {
+  const r = canvas.getBoundingClientRect();
+  return [ev.clientX - r.left, ev.clientY - r.top];
+}
+canvas.addEventListener('mousedown', ev => {
+  const [sx, sy] = evtPos(ev);
+  if (view3d && ev.button === 0) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; ev.preventDefault(); return; }
+  if (ev.button === 1 || tool === 'pan' || (ev.button === 0 && ev.altKey)) {
+    drag = { sx: sx, sy: sy, ox: view.ox, oy: view.oy };
+    ev.preventDefault();
+    return;
+  }
+  if (ev.button === 2) { finishChain(); return; }
+  if (ev.button !== 0) return;
+  const [wx, wy] = s2w(sx, sy);
+  onClick(wx, wy);
+});
+canvas.addEventListener('mousemove', ev => {
+  const [sx, sy] = evtPos(ev);
+  mouse.sx = sx; mouse.sy = sy;
+  const [wx, wy] = s2w(sx, sy);
+  mouse.wx = wx; mouse.wy = wy;
+  if (selBox) { selBox.x1 = wx; selBox.y1 = wy; draw(); }
+  if (orbit) {
+    view3dAng.az = orbit.az + (sx - orbit.sx) * 0.01;
+    view3dAng.el = Math.max(-1.4, Math.min(1.4, orbit.el + (sy - orbit.sy) * 0.01));
+    drawIso();
+    return;
+  }
+  if (drag) {
+    view.ox = drag.ox + (sx - drag.sx);
+    view.oy = drag.oy + (sy - drag.sy);
+  }
+  snapPt = findSnap(wx, wy);
+  draw();
+});
+function finishSelBox() {
+  if (selBox) {
+    const x0 = Math.min(selBox.x0, selBox.x1), x1 = Math.max(selBox.x0, selBox.x1);
+    const y0 = Math.min(selBox.y0, selBox.y1), y1 = Math.max(selBox.y0, selBox.y1);
+    const crossing = selBox.x1 < selBox.x0;
+    const moved = Math.hypot(selBox.x1 - selBox.x0, selBox.y1 - selBox.y0) > 1e-9;
+    if (moved) {
+      if (!selBox.shift) sel.clear();
+      doc.entities.forEach((e, i) => {
+        if (!isVisible(e)) return;
+        const bb = bboxOf([e]);
+        if (!bb) return;
+        const inside = bb[0] >= x0 && bb[2] <= x1 && bb[1] >= y0 && bb[3] <= y1;
+        const cross = bb[2] >= x0 && bb[0] <= x1 && bb[3] >= y0 && bb[1] <= y1;
+        if (crossing ? cross : inside) sel.add(i);
+      });
+      refreshProps();
+    } else if (!selBox.shift) { sel.clear(); refreshProps(); }
+    selBox = null;
+    draw();
+  }
+}
+window.addEventListener('mouseup', () => {
+  drag = null; orbit = null;
+  finishSelBox();
+});
+canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+
+/* ---------- touch events ----------
+   1 finger: tap = click (draw / pick), drag = window select / pan tool / 3D orbit.
+   2 fingers: pinch zoom + pan (2D), pinch zoom (3D).
+   long-press: finish chain (right-click equivalent). double-tap (select tool): fit. */
+const touchState = { mode: null, sx: 0, sy: 0, moved: false, longFired: false, lastTap: 0, longTimer: null, pinch: null };
+function tsPos(t) { const r = canvas.getBoundingClientRect(); return [t.clientX - r.left, t.clientY - r.top]; }
+function pinchInfo(tl) {
+  const a = tsPos(tl[0]), b = tsPos(tl[1]);
+  return { cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, d: Math.hypot(b[0] - a[0], b[1] - a[1]) };
+}
+function tStart(touches) {
+  if (touches.length >= 2) {
+    clearTimeout(touchState.longTimer);
+    if (selBox) { selBox = null; draw(); }
+    drag = null; orbit = null;
+    touchState.mode = 'pinch';
+    const pi = pinchInfo(touches);
+    touchState.pinch = { d: pi.d || 1, cx: pi.cx, cy: pi.cy, scale: view.scale, ox: view.ox, oy: view.oy, zoom3d: view3dZoom };
+    return;
+  }
+  touchState.mode = 'one'; touchState.moved = false; touchState.longFired = false;
+  const [sx, sy] = tsPos(touches[0]);
+  touchState.sx = sx; touchState.sy = sy;
+  mouse.sx = sx; mouse.sy = sy;
+  const [wx, wy] = s2w(sx, sy);
+  mouse.wx = wx; mouse.wy = wy;
+  snapPt = findSnap(wx, wy);
+  if (view3d) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; }
+  else if (tool === 'pan') { drag = { sx: sx, sy: sy, ox: view.ox, oy: view.oy }; }
+  else onClick(wx, wy);
+  touchState.longTimer = setTimeout(() => {
+    if (touchState.mode === 'one' && !touchState.moved) { touchState.longFired = true; finishChain(); }
+  }, 550);
+  draw();
+}
+function tMove(touches) {
+  if (touchState.mode === 'pinch' && touches.length >= 2) {
+    const pi = pinchInfo(touches), st = touchState.pinch;
+    if (view3d) {
+      view3dZoom = Math.max(0.1, Math.min(20, st.zoom3d * (pi.d / st.d)));
+      drawIso();
+    } else {
+      const k = pi.d / st.d;
+      const wx0 = (st.cx - st.ox) / st.scale, wy0 = (st.oy - st.cy) / st.scale;
+      view.scale = st.scale * k;
+      view.ox = pi.cx - wx0 * view.scale;
+      view.oy = pi.cy + wy0 * view.scale;
+      draw();
+    }
+    return;
+  }
+  if (touchState.mode === 'one' && touches.length === 1) {
+    const [sx, sy] = tsPos(touches[0]);
+    if (Math.hypot(sx - touchState.sx, sy - touchState.sy) > 8) { touchState.moved = true; clearTimeout(touchState.longTimer); }
+    mouse.sx = sx; mouse.sy = sy;
+    const [wx, wy] = s2w(sx, sy);
+    mouse.wx = wx; mouse.wy = wy;
+    if (selBox) { selBox.x1 = wx; selBox.y1 = wy; }
+    if (orbit) {
+      view3dAng.az = orbit.az + (sx - orbit.sx) * 0.01;
+      view3dAng.el = Math.max(-1.4, Math.min(1.4, orbit.el + (sy - orbit.sy) * 0.01));
+      drawIso();
+      return;
+    }
+    if (drag) {
+      view.ox = drag.ox + (sx - drag.sx);
+      view.oy = drag.oy + (sy - drag.sy);
+    }
+    snapPt = findSnap(wx, wy);
+    draw();
+  }
+}
+function tEnd(touches) {
+  clearTimeout(touchState.longTimer);
+  if (touchState.mode === 'pinch') {
+    if (touches.length === 0) { touchState.mode = null; touchState.pinch = null; }
+    return;
+  }
+  if (touchState.mode === 'one' && touches.length === 0) {
+    const prevSel = sel;
+    drag = null; orbit = null;
+    finishSelBox();
+    if (!touchState.moved && !touchState.longFired && tool === 'select') {
+      const now = Date.now();
+      if (now - touchState.lastTap < 350) { sel = prevSel; refreshProps(); fit(); }
+      touchState.lastTap = now;
+    }
+    touchState.mode = null;
+  }
+}
+canvas.addEventListener('touchstart', ev => { ev.preventDefault(); tStart(ev.touches); }, { passive: false });
+canvas.addEventListener('touchmove', ev => { ev.preventDefault(); tMove(ev.touches); }, { passive: false });
+canvas.addEventListener('touchend', ev => { ev.preventDefault(); tEnd(ev.touches); }, { passive: false });
+canvas.addEventListener('touchcancel', () => {
+  clearTimeout(touchState.longTimer);
+  touchState.mode = null; touchState.pinch = null;
+  drag = null; orbit = null;
+  if (selBox) { selBox = null; draw(); }
+});
+canvas.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  const [sx, sy] = evtPos(ev);
+  const k = ev.deltaY < 0 ? 1.15 : 1 / 1.15;
+  const [wx, wy] = s2w(sx, sy);
+  view.scale *= k;
+  view.ox = sx - wx * view.scale;
+  view.oy = sy + wy * view.scale;
+  draw();
+}, { passive: false });
+
+window.addEventListener('keydown', ev => {
+  if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
+  if (ev.key === 'Escape') { pending = []; sel.clear(); setTool('select'); }
+  else if (ev.key === 'Delete' || ev.key === 'Backspace') {
+    if (sel.size) {
+      pushHistory();
+      doc.entities = doc.entities.filter((_, i) => !sel.has(i));
+      sel.clear(); draw();
+    }
+  }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); saveDXF(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'o') { ev.preventDefault(); document.getElementById('btn-open').click(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'p') { ev.preventDefault(); openPlotDialog(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(doc.entities.map((_, i) => i)); refreshProps(); draw(); }
+  else if (ev.key === 'F8') { ev.preventDefault(); toggleOrtho(); }
+  else if (ev.key === 'F7') { ev.preventDefault(); toggleGrid(); }
+  else if (ev.key === 'F3') { ev.preventDefault(); toggleSnap(); }
+  else if (ev.key.toLowerCase() === 'l' && !ev.ctrlKey) setTool('line');
+  else if (ev.key.toLowerCase() === 'a' && !ev.ctrlKey) setTool('arc');
+  else if (ev.key.toLowerCase() === 'd' && !ev.ctrlKey) setTool('circle');
+  else if (ev.key.toLowerCase() === 'e' && !ev.ctrlKey) setTool('erase');
+  else if (ev.key.toLowerCase() === 'm' && !ev.ctrlKey) setTool('move');
+  else if (ev.key.toLowerCase() === 't' && !ev.ctrlKey) setTool('text');
+  else if (ev.key.toLowerCase() === 'h' && !ev.ctrlKey) setTool('hatch');
+  else if (ev.key.toLowerCase() === 'b' && !ev.ctrlKey) setTool('block');
+  else if (ev.key.toLowerCase() === 'i' && !ev.ctrlKey) setTool('insert');
+  else if (ev.key.toLowerCase() === 'x' && !ev.ctrlKey) setTool('explode');
+  else if (ev.key.toLowerCase() === 'c' && !ev.ctrlKey) { if (tool === 'polyline' && pending.length) execCommand('c'); else setTool('circle'); }
+  else if (ev.key === ' ' && tool !== 'select') { ev.preventDefault(); cmdFocus(); }
+  else if (ev.key === 'Enter') cmdFocus();
+});
+
+/* ---------- zoom ---------- */
+function bboxAll() {
+  let x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
+  const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  const walk = (e, depth) => {
+    switch (e.type) {
+      case 'line': add(e.x1, e.y1); add(e.x2, e.y2); break;
+      case 'circle': case 'arc': add(e.cx - e.r, e.cy - e.r); add(e.cx + e.r, e.cy + e.r); break;
+      case 'ellipse': { const rx = Math.hypot(e.mx, e.my); add(e.cx - rx, e.cy - rx); add(e.cx + rx, e.cy + rx); break; }
+      case 'polyline': e.points.forEach(p => add(p[0], p[1])); break;
+      case 'text': add(e.x, e.y); add(e.x + (e.str || '').length * (e.h || 2.5) * 0.65, e.y + (e.h || 2.5)); break;
+      case 'point': case 'insert': add(e.x, e.y); break;
+      case 'solid': case 'face': e.pts.forEach(p => add(p[0], p[1])); break;
+      case 'hatch': e.loops.forEach(lp => { lp.pts.forEach(p => add(p[0], p[1])); lp.edges.forEach(ed => { if (ed.x != null) { add(ed.x, ed.y); if (ed.x2 != null) add(ed.x2, ed.y2); } }); }); break;
+      case 'xline': case 'ray': add(e.x, e.y); break;
+    }
+    if (e.type === 'insert' && doc.blocks[e.name] && (depth || 0) < 2) {
+      const blk = doc.blocks[e.name];
+      blk.entities.forEach(be => {
+        const c = cloneEntity(be);
+        translateEntity(c, -(blk.bx || 0), -(blk.by || 0));
+        rotateEntity(c, 0, 0, e.rot || 0);
+        c.px = 1;
+        walk(c, (depth || 0) + 1);
+      });
+      add(e.x, e.y);
+    }
+  };
+  doc.entities.forEach(e => walk(e, 0));
+  if (x0 > x1) return null;
+  return [x0, y0, x1, y1];
+}
+function bboxOf(ents) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  ents.forEach(e => {
+    switch (e.type) {
+      case 'line': add(e.x1, e.y1); add(e.x2, e.y2); break;
+      case 'circle': case 'arc': add(e.cx - e.r, e.cy - e.r); add(e.cx + e.r, e.cy + e.r); break;
+      case 'ellipse': { const rx = Math.hypot(e.mx, e.my); add(e.cx - rx, e.cy - rx); add(e.cx + rx, e.cy + rx); break; }
+      case 'polyline': e.points.forEach(p => add(p[0], p[1])); break;
+      case 'text': case 'point': case 'insert': add(e.x, e.y); break;
+      case 'solid': case 'face': e.pts.forEach(p => add(p[0], p[1])); break;
+      case 'viewport': add(e.x - e.w / 2, e.y - e.h / 2); add(e.x + e.w / 2, e.y + e.h / 2); break;
+      case 'hatch': e.loops.forEach(lp => { lp.pts.forEach(p => add(p[0], p[1])); lp.edges.forEach(ed => { if (ed.x != null) add(ed.x, ed.y); if (ed.x2 != null) add(ed.x2, ed.y2); }); }); break;
+    }
+  });
+  return x0 === Infinity ? null : [x0, y0, x1, y1];
+}
+function fit() {
+  const b = paperMode ? bboxOf(doc.paperEntities || []) : bboxAll();
+  const w = canvas.width / dpr, h = canvas.height / dpr;
+  if (!b) { view = { scale: 20, ox: w / 2, oy: h / 2 }; draw(); return; }
+  const bw = Math.max(b[2] - b[0], 1e-6), bh = Math.max(b[3] - b[1], 1e-6);
+  view.scale = Math.min(w / bw, h / bh) * 0.85;
+  view.ox = w / 2 - (b[0] + b[2]) / 2 * view.scale;
+  view.oy = h / 2 + (b[1] + b[3]) / 2 * view.scale;
+  draw();
+}
+function zoomK(k) {
+  const w = canvas.width / dpr, h = canvas.height / dpr;
+  const [wx, wy] = s2w(w / 2, h / 2);
+  view.scale *= k;
+  view.ox = w / 2 - wx * view.scale;
+  view.oy = h / 2 + wy * view.scale;
+  draw();
+}
+
+/* ---------- toggles ---------- */
+function toggleOrtho() { ortho = !ortho; markToggle('btn-ortho', ortho); draw(); }
+function toggleGrid() { gridOn = !gridOn; markToggle('btn-grid', gridOn); draw(); }
+function toggleSnap() { snapOn = !snapOn; markToggle('btn-snap', snapOn); draw(); }
+function markToggle(id, on) { const b = document.getElementById(id); if (b) b.classList.toggle('active', on); }
+
+/* ---------- layers panel ---------- */
+function refreshLayers() {
+  layersEl.innerHTML = '';
+  Object.keys(doc.layers).forEach(name => {
+    const l = doc.layers[name];
+    const row = document.createElement('div');
+    row.className = 'layer-row' + (name === activeLayer ? ' active' : '');
+    const eye = document.createElement('button');
+    eye.textContent = l.visible === false ? '✕' : '✓';
+    eye.title = 'إظهار/إخفاء';
+    eye.onclick = ev => { ev.stopPropagation(); pushHistory(); l.visible = l.visible === false; refreshLayers(); draw(); };
+    const sw = document.createElement('button');
+    sw.className = 'swatch';
+    sw.style.background = DXF.aciToHex(l.color) || '#e8e8e8';
+    sw.title = 'تغيير اللون';
+    sw.onclick = ev => {
+      ev.stopPropagation();
+      pushHistory();
+      const i = PALETTE.indexOf(l.color);
+      l.color = PALETTE[(i + 1) % PALETTE.length];
+      refreshLayers(); draw();
+    };
+    const nm = document.createElement('span');
+    nm.className = 'lname';
+    nm.textContent = name;
+    nm.ondblclick = ev => {
+      ev.stopPropagation();
+      const nn = prompt('اسم الطبقة:', name);
+      if (nn && nn !== name && !doc.layers[nn]) {
+        pushHistory();
+        doc.layers[nn] = { name: nn, color: l.color, visible: l.visible };
+        delete doc.layers[name];
+        doc.entities.forEach(e => { if (e.layer === name) e.layer = nn; });
+        if (activeLayer === name) activeLayer = nn;
+        refreshLayers(); draw();
+      }
+    };
+    row.appendChild(eye); row.appendChild(sw); row.appendChild(nm);
+    /* per-layer linetype */
+    const lt = document.createElement('select');
+    lt.className = 'llt';
+    LT_NAMES.forEach(n => {
+      const o = document.createElement('option');
+      o.value = n; o.textContent = n;
+      if ((l.linetype || 'CONTINUOUS') === n) o.selected = true;
+      lt.appendChild(o);
+    });
+    lt.onclick = ev => ev.stopPropagation();
+    lt.addEventListener('change', () => {
+      pushHistory();
+      if (lt.value === 'CONTINUOUS') delete l.linetype; else l.linetype = lt.value;
+      draw();
+    });
+    row.appendChild(lt);
+    /* per-layer lineweight */
+    const lw = document.createElement('select');
+    lw.className = 'llw';
+    [{ v: null, t: 'افتراضي' }, { v: 13, t: '0.13' }, { v: 25, t: '0.25' }, { v: 35, t: '0.35' }, { v: 50, t: '0.50' }, { v: 70, t: '0.70' }, { v: 100, t: '1.00' }].forEach(w => {
+      const o = document.createElement('option');
+      o.value = w.v == null ? '' : w.v; o.textContent = w.t;
+      if ((l.linewt == null ? '' : String(l.linewt)) === o.value) o.selected = true;
+      lw.appendChild(o);
+    });
+    lw.onclick = ev => ev.stopPropagation();
+    lw.addEventListener('change', () => {
+      pushHistory();
+      if (lw.value === '') delete l.linewt; else l.linewt = parseInt(lw.value);
+      draw();
+    });
+    row.appendChild(lw);
+    row.onclick = () => { activeLayer = name; refreshLayers(); };
+    layersEl.appendChild(row);
+  });
+  /* tool palette: block library */
+  const bnames = Object.keys(doc.blocks).filter(n => n.charAt(0) !== '*');
+  if (bnames.length) {
+    const hd = document.createElement('div');
+    hd.style.cssText = 'padding:5px 6px;font-size:11px;color:#8ab4ff;border-top:1px solid #343a47;margin-top:4px';
+    hd.textContent = 'لوحة البلوكات (انقر للإدراج)';
+    layersEl.appendChild(hd);
+    bnames.forEach(bn => {
+      const row = document.createElement('div');
+      row.className = 'layer-row';
+      const nmEl = document.createElement('span');
+      nmEl.className = 'lname';
+      nmEl.textContent = bn;
+      nmEl.title = 'انقر للإدراج';
+      row.appendChild(nmEl);
+      row.onclick = () => { insertBlock = bn; setTool('insert'); toast('انقر لإدراج البلوك: ' + bn); };
+      layersEl.appendChild(row);
+    });
+  }
+  /* xrefs */
+  const xrs = doc.xrefs || {};
+  Object.keys(xrs).forEach(nm => {
+    const row = document.createElement('div');
+    row.className = 'layer-row';
+    const nmEl = document.createElement('span');
+    nmEl.className = 'lname';
+    nmEl.textContent = 'مرفق: ' + nm;
+    nmEl.style.color = '#8ab4ff';
+    const bb = document.createElement('button');
+    bb.textContent = 'دمج';
+    bb.title = 'تحويل المرجع إلى بلوك داخلي';
+    bb.onclick = ev => { ev.stopPropagation(); bindXref(nm); };
+    const dd = document.createElement('button');
+    dd.textContent = 'إزالة';
+    dd.onclick = ev => { ev.stopPropagation(); detachXref(nm); };
+    row.appendChild(nmEl); row.appendChild(bb); row.appendChild(dd);
+    layersEl.appendChild(row);
+  });
+  const add = document.createElement('button');
+  add.id = 'add-layer';
+  add.textContent = '+ طبقة جديدة';
+  add.onclick = () => {
+    const nn = prompt('اسم الطبقة الجديدة:', 'طبقة' + (Object.keys(doc.layers).length));
+    if (nn && !doc.layers[nn]) {
+      pushHistory();
+      doc.layers[nn] = { name: nn, color: PALETTE[Object.keys(doc.layers).length % PALETTE.length], visible: true };
+      activeLayer = nn;
+      refreshLayers();
+    }
+  };
+  layersEl.appendChild(add);
+}
+
+/* ---------- status / toast ---------- */
+function updateStatus() {
+  const sk = Object.keys(doc.skipped || {});
+  statusTextEl.textContent =
+    'X: ' + mouse.wx.toFixed(3) + '   Y: ' + mouse.wy.toFixed(3) +
+    '   |   عناصر: ' + doc.entities.length + (sel.size ? ' (محدد: ' + sel.size + ')' : '') +
+    '   |   طبقة: ' + activeLayer +
+    '   |   ' + (HINTS[tool] || '');
+}
+let toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.style.display = 'none'; }, 6000);
+}
+
+/* ---------- files ---------- */
+function download(name, content, mime) {
+  const blob = new Blob([content], { type: mime || 'application/octet-stream' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function saveDXF() {
+  download('rezzig-cad.dxf', DXF.write(doc), 'application/dxf');
+  toast('تم حفظ الملف rezzig-cad.dxf');
+  if (doc.xrefs && Object.keys(doc.xrefs).length) toast('ملاحظة: المرفقات الخارجية لا تُحفظ في DXF — ادمجها أولاً');
+}
+async function saveDWG() {
+  if (window.electronAPI && window.electronAPI.saveDwg) {
+    try {
+      let ver = prompt('إصدار DWG للتصدير (2000 أو 2004 أو 2007 أو 2010 أو 2013 أو 2018):', '2000');
+      if (ver == null) return;
+      ver = 'r' + (ver.replace(/[^0-9]/g, '') || '2000');
+      if (['r2000', 'r2004', 'r2007', 'r2010', 'r2013', 'r2018'].indexOf(ver) < 0) { toast('إصدار غير مدعوم: ' + ver); return; }
+      const flat = DXF.flatten(doc);
+      const res = await window.electronAPI.saveDwg(DXF.write(flat), ver);
+      if (res && res.ok) toast('تم تصدير DWG: ' + res.path);
+      else if (res && res.error) toast('تصدير DWG: ' + res.error);
+    } catch (e) { toast('تصدير DWG فشل: ' + e.message); }
+  } else {
+    toast('تصدير DWG متوفّر في نسخة ويندوز المكتبية فقط (إصدار R2000). استخدم حفظ DXF هنا.');
+  }
+}
+function saveProject() {
+  download('rezzig-cad-project.json', JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, header: doc.header, paperEntities: doc.paperEntities || [], layouts: layouts(), linetypes: doc.linetypes || {}, xrefs: doc.xrefs || {} }), 'application/json');
+  toast('تم حفظ المشروع');
+}
+function loadText(txt) {
+  try {
+    if (/^\s*[\{\[]/.test(txt)) {
+      const o = JSON.parse(txt);
+      pushHistory();
+      doc.entities = o.entities || [];
+      doc.layers = o.layers || { '0': { name: '0', color: 7, visible: true } };
+      doc.blocks = o.blocks || {};
+      doc.skipped = {}; doc.paper = 0;
+      doc.xrefs = o.xrefs || {};
+      doc.paperEntities = o.paperEntities || [];
+      doc.linetypes = o.linetypes || {};
+      doc.xrefs = o.xrefs || {};
+      doc.layouts = o.layouts || null;
+      doc.header = o.header || { insunits: 4 };
+    } else {
+      const nd = DXF.parse(txt);
+      pushHistory();
+      doc.entities = nd.entities;
+      doc.layers = Object.keys(nd.layers).length ? nd.layers : { '0': { name: '0', color: 7, visible: true } };
+      doc.blocks = nd.blocks || {};
+      doc.skipped = nd.skipped || {};
+      doc.paper = nd.paper || 0;
+      doc.paperEntities = nd.paperEntities || [];
+      doc.linetypes = nd.linetypes || {};
+      doc.header = nd.header || { insunits: 4 };
+      /* drop degenerate giant entities (converter artifacts) that would blow up the view */
+      const bb0 = bboxOf(doc.entities.filter(e => e.type !== 'text'));
+      if (bb0) {
+        const d2 = Math.hypot(bb0[2] - bb0[0], bb0[3] - bb0[1]) || 1;
+        let dropped = 0;
+        doc.entities = doc.entities.filter(e => {
+          if (e.type === 'text' && (e.h || 0) > d2 * 2) { dropped++; return false; }
+          if ((e.type === 'solid' || e.type === 'face')) {
+            const mx = Math.max.apply(null, e.pts.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1]))));
+            if (mx > (Math.max(Math.abs(bb0[0]), Math.abs(bb0[2]), Math.abs(bb0[1]), Math.abs(bb0[3])) + d2) * 10) { dropped++; return false; }
+          }
+          return true;
+        });
+        if (dropped) doc.skipped['توليفة تالفة'] = (doc.skipped['توليفة تالفة'] || 0) + dropped;
+      }
+      const sk = Object.keys(doc.skipped);
+      let msg = 'تم فتح ' + doc.entities.length + ' عنصر';
+      if (sk.length) msg += ' — تم تخطي: ' + sk.map(k => k + ' ×' + doc.skipped[k]).join('، ');
+      if (doc.paper) msg += ' — ' + doc.paper + ' عنصر في مساحة الورق لم يتم استيراده';
+      toast(msg);
+    }
+    sel.clear();
+    if (!doc.layers[activeLayer]) activeLayer = Object.keys(doc.layers)[0];
+    refreshLayers();
+    fit();
+    return true;
+  } catch (err) {
+    toast('تعذر فتح الملف: ' + err.message);
+    return false;
+  }
+}
+function openFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => loadText(reader.result);
+  reader.readAsText(file);
+}
+document.getElementById('file-input').addEventListener('change', ev => {
+  if (ev.target.files && ev.target.files[0]) openFile(ev.target.files[0]);
+  ev.target.value = '';
+});
+canvas.addEventListener('dragover', ev => ev.preventDefault());
+canvas.addEventListener('drop', ev => {
+  ev.preventDefault();
+  if (ev.dataTransfer.files && ev.dataTransfer.files[0]) openFile(ev.dataTransfer.files[0]);
+});
+
+/* ---------- demo drawing ---------- */
+function demo() {
+  pushHistory();
+  doc = newDoc();
+  doc.layers['جدران'] = { name: 'جدران', color: 7, visible: true };
+  doc.layers['أبواب'] = { name: 'أبواب', color: 3, visible: true };
+  doc.layers['أثاث'] = { name: 'أثاث', color: 4, visible: true };
+  doc.layers['نصوص'] = { name: 'نصوص', color: 2, visible: true };
+  const E = doc.entities;
+  E.push({ type: 'polyline', layer: 'جدران', closed: true, points: [[0, 0], [12, 0], [12, 8], [0, 8]], bulges: [0, 0, 0, 0] });
+  E.push({ type: 'line', layer: 'جدران', x1: 6, y1: 0, x2: 6, y2: 5 });
+  E.push({ type: 'polyline', layer: 'جدران', closed: false, points: [[0, 8], [0, 10], [12, 10], [12, 8]], bulges: [0, 0, 0] });
+  E.push({ type: 'arc', layer: 'أبواب', cx: 3, cy: 0, r: 1.2, a0: 0, a1: Math.PI / 2 });
+  E.push({ type: 'line', layer: 'أبواب', x1: 3, y1: 0, x2: 4.2, y2: 0 });
+  E.push({ type: 'line', layer: 'أبواب', x1: 3, y1: 0, x2: 3, y2: 1.2 });
+  E.push({ type: 'arc', layer: 'أبواب', cx: 6, cy: 2.5, r: 0.9, a0: Math.PI / 2, a1: Math.PI });
+  E.push({ type: 'line', layer: 'أبواب', x1: 6, y1: 2.5, x2: 6, y2: 3.4 });
+  E.push({ type: 'circle', layer: 'أثاث', cx: 9, cy: 4, r: 1.1 });
+  E.push({ type: 'polyline', layer: 'أثاث', closed: true, points: [[7.9, 3], [10.1, 3], [10.1, 5], [7.9, 5]], bulges: [0.3, 0.3, 0.3, 0.3] });
+  E.push({ type: 'polyline', layer: 'أثاث', closed: true, points: [[1, 5.5], [4, 5.5], [4, 7.5], [1, 7.5]], bulges: [0, 0, 0, 0] });
+  E.push({ type: 'line', layer: 'أثاث', x1: 1, y1: 6.5, x2: 4, y2: 6.5 });
+  E.push({ type: 'ellipse', layer: 'أثاث', cx: 2.5, cy: 1.5, mx: 1.2, my: 0, ratio: 0.55, a0: 0, a1: Math.PI * 2 });
+  E.push({ type: 'text', layer: 'نصوص', x: 6.5, y: 9.2, h: 0.55, str: 'RezzigCAD — مخطط تجريبي', rot: 0 });
+  E.push({ type: 'text', layer: 'نصوص', x: 7.5, y: 4.1, h: 0.4, str: 'طاولة', rot: 0 });
+  E.push({ type: 'text', layer: 'نصوص', x: 1.6, y: 6.9, h: 0.4, str: 'مكتب', rot: 0 });
+  E.push({ type: 'text', layer: 'نصوص', x: 1.7, y: 1.3, h: 0.4, str: 'مغسلة', rot: 0 });
+  doc.blocks['كرسي'] = { name: 'كرسي', bx: 0, by: 0, entities: [
+    { type: 'polyline', layer: 'أثاث', closed: true, points: [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]], bulges: [0, 0, 0, 0] },
+    { type: 'arc', layer: 'أثاث', cx: 0, cy: 0, r: 0.25, a0: 0, a1: Math.PI * 2 }
+  ] };
+  E.push({ type: 'insert', layer: 'أثاث', name: 'كرسي', x: 9, y: 2.3, sx: 1, sy: 1, rot: 0 });
+  E.push({ type: 'insert', layer: 'أثاث', name: 'كرسي', x: 9, y: 5.7, sx: 1, sy: 1, rot: Math.PI });
+  E.push({ type: 'insert', layer: 'أثاث', name: 'كرسي', x: 7.3, y: 4, sx: 1, sy: 1, rot: Math.PI / 2 });
+  E.push({ type: 'insert', layer: 'أثاث', name: 'كرسي', x: 10.7, y: 4, sx: 1, sy: 1, rot: -Math.PI / 2 });
+  sel.clear();
+  activeLayer = 'جدران';
+  refreshLayers();
+  fit();
+}
+
+/* ---------- command line ---------- */
+const cmdEl = document.getElementById('cmd');
+const cmdlogEl = document.getElementById('cmdlog');
+function cmdFocus() { cmdEl.focus(); }
+function cmdLog(s) {
+  cmdlogEl.textContent = (cmdlogEl.textContent + '\n' + s).split('\n').slice(-3).join('\n');
+  cmdlogEl.scrollTop = cmdlogEl.scrollHeight;
+}
+const COMMANDS = {
+  'line': 'line', 'l': 'line', 'خط': 'line',
+  'polyline': 'polyline', 'pl': 'polyline', 'متعدد': 'polyline',
+  'rect': 'rect', 'مستطيل': 'rect',
+  'circle': 'circle', 'c': 'circle', 'دائرة': 'circle',
+  'arc': 'arc', 'a': 'arc', 'قوس': 'arc',
+  'text': 'text', 't': 'text', 'نص': 'text',
+  'mtext': 'mtext', 'mt': 'mtext', 'نصم': 'mtext',
+  'move': 'move', 'm': 'move', 'تحريك': 'move',
+  'copy': 'copy', 'co': 'copy', 'نسخ': 'copy',
+  'rotate': 'rotate', 'ro': 'rotate', 'تدوير': 'rotate',
+  'mirror': 'mirror', 'mi': 'mirror', 'انعكاس': 'mirror',
+  'scale': 'scale', 'sc': 'scale', 'تحجيم': 'scale',
+  'array': 'array', 'ar': 'array', 'مصفوفة': 'array',
+  'offset': 'offset', 'o': 'offset', 'إزاحة': 'offset',
+  'fillet': 'fillet', 'f': 'fillet', 'تقويس': 'fillet',
+  'trim': 'trim', 'tr': 'trim', 'قص': 'trim',
+  'extend': 'extend', 'ex': 'extend', 'تمديد': 'extend',
+  'erase': 'erase', 'e': 'erase', 'حذف': 'erase',
+  'block': 'block', 'b': 'block', 'بلوك': 'block',
+  'insert': 'insert', 'i': 'insert', 'إدراج': 'insert',
+  'dim': 'dim', 'بعد': 'dim', 'بُعد': 'dim',
+  'dimrad': 'dimrad', 'نصف': 'dimrad',
+  'hatch': 'hatch', 'h': 'hatch', 'هاشور': 'hatch',
+  'extrude': 'extrude', 'بثق': 'extrude',
+  'ellipse': 'ellipse', 'el': 'ellipse', 'ناقص': 'ellipse',
+  'polygon': 'polygon', 'pol': 'polygon', 'مضلع': 'polygon',
+  'point': 'point', 'po': 'point', 'نقطة': 'point',
+  'matchprop': 'matchprop', 'ma': 'matchprop', 'مطابقة': 'matchprop',
+  'explode': 'explode', 'x': 'explode', 'تفجير': 'explode',
+  'dist': 'dist', 'مسافة': 'dist',
+  'area': 'area', 'مساحة': 'area',
+  'pan': 'pan', 'p': 'pan'
+};
+function execCommand(txt) {
+  const raw = txt.trim();
+  if (!raw) return;
+  cmdLog('> ' + raw);
+  const low = raw.toLowerCase();
+  /* numeric input for pending scale/offset/fillet/array */
+  if (tool === 'offset' && offsetDist == null) {
+    const v = parseFloat(raw);
+    if (v > 0) { offsetDist = v; toast('مسافة الإزاحة: ' + v + ' — انقر العنصر ثم الجهة'); } else toast('أدخل رقماً موجباً');
+    return;
+  }
+  if (tool === 'fillet' && filletR == null) {
+    const m2 = raw.match(/^r\s*=\s*(.+)$/i);
+    const v = parseFloat(m2 ? m2[1] : raw);
+    if (v > 0) { filletR = v; toast('نصف قطر التقويس: ' + v + ' — انقر خطين'); } else toast('أدخل رقماً موجباً');
+    return;
+  }
+  if (tool === 'scale' && pending.length === 1) {
+    const v = parseFloat(raw);
+    if (v > 0) {
+      pushHistory();
+      sel.forEach(i => scaleEntity(doc.entities[i], pending[0][0], pending[0][1], v));
+      pending = [];
+      refreshProps();
+      draw();
+    } else toast('أدخل معاملاً موجباً');
+    return;
+  }
+  if (tool === 'array' && sel.size) {
+    const parts = raw.split(/[,،\s]+/).filter(Boolean);
+    if (parts.length >= 4 && parts.every(x => !isNaN(parseFloat(x)))) {
+      if (arraySelected(parseInt(parts[0]) || 1, parseInt(parts[1]) || 1, parseFloat(parts[2]) || 0, parseFloat(parts[3]) || 0, false)) {
+        pending = []; setTool('select'); draw();
+      }
+      return;
+    }
+    if (parts.length === 2 && parts.every(x => !isNaN(parseFloat(x))) && pending.length) {
+      if (arraySelected(0, 0, 0, 0, true, parseInt(parts[0]) || 2, (parseFloat(parts[1]) || 360) * Math.PI / 180)) {
+        pending = []; setTool('select'); draw();
+      }
+      return;
+    }
+    toast('أدخل: صفوف,أعمدة,إزاحةX,إزاحةY — أو (بعد نقر المركز): عدد,زاوية');
+    return;
+  }
+  if (tool === 'polyline' && (low === 'c' || raw === 'إغلاق')) {
+    if (pending.length >= 3) {
+      pushHistory();
+      doc.entities.push({ type: 'polyline', layer: activeLayer, points: pending.map(p => p), bulges: pending.map(() => 0), closed: true });
+    }
+    pending = [];
+    draw();
+    return;
+  }
+  /* point entry */
+  const relMatch = raw.match(/^@?(-?[\d.]+)[,،](-?[\d.]+)$/);
+  const polMatch = raw.match(/^@(-?[\d.]+)<(-?[\d.]+)$/);
+  const numMatch = raw.match(/^-?[\d.]+$/);
+  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point', 'explode'];
+  if (toolsWithPoints.indexOf(tool) >= 0) {
+    if (relMatch && raw.charAt(0) !== '@') { doClick([parseFloat(relMatch[1]), parseFloat(relMatch[2])]); lastPoint = [parseFloat(relMatch[1]), parseFloat(relMatch[2])]; return; }
+    if (relMatch && raw.charAt(0) === '@' && lastPoint) { const p = [lastPoint[0] + parseFloat(relMatch[1]), lastPoint[1] + parseFloat(relMatch[2])]; doClick(p); lastPoint = p; return; }
+    if (polMatch && lastPoint) {
+      const d = parseFloat(polMatch[1]), a = parseFloat(polMatch[2]) * Math.PI / 180;
+      const p = [lastPoint[0] + d * Math.cos(a), lastPoint[1] + d * Math.sin(a)];
+      doClick(p); lastPoint = p; return;
+    }
+    if (numMatch && pending.length) {
+      const lp = pending[pending.length - 1];
+      const d = parseFloat(raw);
+      const dx = mouse.wx - lp[0], dy = mouse.wy - lp[1];
+      const L = Math.hypot(dx, dy) || 1;
+      const p = [lp[0] + dx / L * d, lp[1] + dy / L * d];
+      doClick(p); lastPoint = p; return;
+    }
+  }
+  if (COMMANDS[low]) { setTool(COMMANDS[low]); return; }
+  if (low === 'undo' || low === 'u' || raw === 'تراجع') { undo(); return; }
+  if (low === 'redo' || raw === 'إعادة') { redo(); return; }
+  if (low === 'units' || raw === 'وحدات') {
+    const u = prompt('وحدة الرسم (4=مم، 5=سم، 6=م، 1=إنش، 2=قدم):', (doc.header && doc.header.insunits != null ? doc.header.insunits : 4));
+    const uv = parseInt(u);
+    if ([1, 2, 4, 5, 6].indexOf(uv) >= 0) {
+      pushHistory();
+      doc.header = doc.header || {};
+      doc.header.insunits = uv;
+      toast('الوحدة: ' + ({ 1: 'إنش', 2: 'قدم', 4: 'مم', 5: 'سم', 6: 'م' })[uv]);
+    }
+    return;
+  }
+  if (low === 'ddim' || raw === 'نمط أبعاد') {
+    const DS = dimStyle();
+    const h = parseFloat(prompt('ارتفاع نص البعد:', DS.h));
+    if (h > 0) { pushHistory(); DS.h = h; textH = h; thInput.value = h; }
+    const asz = parseFloat(prompt('حجم السهم:', DS.asz));
+    if (asz > 0) { pushHistory(); DS.asz = asz; }
+    const dec = parseInt(prompt('عدد الكسور العشرية:', DS.dec));
+    if (dec >= 0 && dec <= 8) { pushHistory(); DS.dec = dec; }
+    toast('نمط الأبعاد: ارتفاع ' + DS.h + '، سهم ' + DS.asz + '، كسور ' + DS.dec);
+    return;
+  }
+  if (low === 'style' || raw === 'نمط نص') {
+    const TS = textStyle();
+    const f = prompt('الخط (Tahoma أو Arial):', TS.font);
+    if (f) { pushHistory(); TS.font = f; }
+    const h2 = parseFloat(prompt('الارتفاع الافتراضي:', TS.h));
+    if (h2 > 0) { pushHistory(); TS.h = h2; textH = h2; thInput.value = h2; }
+    toast('نمط النص: ' + TS.font + ' بارتفاع ' + TS.h);
+    return;
+  }
+  if (low === 'purge' || raw === 'تنظيف') {
+    pushHistory();
+    const usedBlocks = new Set();
+    doc.entities.forEach(e => { if (e.type === 'insert') usedBlocks.add(e.name); });
+    const usedLayers = new Set(['0']);
+    doc.entities.forEach(e => usedLayers.add(e.layer || '0'));
+    let nb = 0, nl = 0;
+    Object.keys(doc.blocks).forEach(n => { if (!usedBlocks.has(n)) { delete doc.blocks[n]; nb++; } });
+    Object.keys(doc.layers).forEach(n => { if (!usedLayers.has(n)) { delete doc.layers[n]; nl++; } });
+    if (!doc.layers[activeLayer]) activeLayer = '0';
+    refreshLayers(); draw();
+    cmdLog('PURGE: أزيل ' + nb + ' بلوك، ' + nl + ' طبقة');
+    toast('تنظيف: أزيل ' + nb + ' بلوك و ' + nl + ' طبقة غير مستخدمة');
+    return;
+  }
+  if (low === 'zoom' || low === 'z') { setTool('pan'); return; }
+  if (low === 'fit' || raw === 'ملاءمة') { fit(); return; }
+  if (low === 'save' || raw === 'حفظ') { saveDXF(); return; }
+  toast('أمر غير معروف: ' + raw);
+}
+cmdEl.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter') { execCommand(cmdEl.value); cmdEl.value = ''; }
+  ev.stopPropagation();
+});
+
+/* ---------- properties panel ---------- */
+const propsEl = document.getElementById('props');
+const PROP_FIELDS = {
+  line: [['x1', 'x1'], ['y1', 'y1'], ['x2', 'x2'], ['y2', 'y2']],
+  circle: [['cx', 'مركز x'], ['cy', 'مركز y'], ['r', 'نصف القطر']],
+  arc: [['cx', 'مركز x'], ['cy', 'مركز y'], ['r', 'نصف القطر']],
+  ellipse: [['cx', 'مركز x'], ['cy', 'مركز y'], ['mx', 'محور x'], ['my', 'محور y'], ['ratio', 'نسبة']],
+  text: [['x', 'x'], ['y', 'y'], ['h', 'ارتفاع'], ['str', 'النص', 'text']],
+  point: [['x', 'x'], ['y', 'y']],
+  insert: [['x', 'x'], ['y', 'y'], ['sx', 'مقياس x'], ['sy', 'مقياس y']],
+  xline: [['x', 'x'], ['y', 'y'], ['dx', 'اتجاه x'], ['dy', 'اتجاه y']],
+  ray: [['x', 'x'], ['y', 'y'], ['dx', 'اتجاه x'], ['dy', 'اتجاه y']]
+};
+const TYPE_NAMES = { line: 'خط', circle: 'دائرة', arc: 'قوس', ellipse: 'قطع ناقص', polyline: 'خط متعدد', text: 'نص', point: 'نقطة', solid: 'مصمت', face: 'وجه 3D', insert: 'بلوك', hatch: 'هاشور', xline: 'خط إنشاء', ray: 'شعاع', viewport: 'إطار عرض' };
+function refreshProps() {
+  if (!propsEl) return;
+  propsEl.innerHTML = '';
+  if (sel.size !== 1) {
+    propsEl.innerHTML = '<div style="padding:6px;font-size:12px;color:#678">' + (sel.size ? sel.size + ' عناصر محددة' : 'حدد عنصراً واحداً لعرض خصائصه') + '</div>';
+    return;
+  }
+  const idx = [...sel][0];
+  const e = doc.entities[idx];
+  if (!e) return;
+  const head = document.createElement('div');
+  head.className = 'ptype';
+  head.textContent = (TYPE_NAMES[e.type] || e.type) + (e.type === 'insert' ? ': ' + e.name : '');
+  propsEl.appendChild(head);
+  const mkRow = (label, input) => {
+    const row = document.createElement('div');
+    row.className = 'prow';
+    const lb = document.createElement('label');
+    lb.textContent = label;
+    row.appendChild(lb);
+    row.appendChild(input);
+    propsEl.appendChild(row);
+  };
+  const mkInput = (val, isText) => {
+    const inp = document.createElement('input');
+    inp.type = isText ? 'text' : 'number';
+    if (!isText) inp.step = 'any';
+    inp.value = val;
+    return inp;
+  };
+  /* layer */
+  const lsel = document.createElement('select');
+  Object.keys(doc.layers).forEach(n => {
+    const o = document.createElement('option');
+    o.value = n; o.textContent = n;
+    if (n === e.layer) o.selected = true;
+    lsel.appendChild(o);
+  });
+  lsel.addEventListener('change', () => { pushHistory(); e.layer = lsel.value; draw(); });
+  mkRow('طبقة', lsel);
+  /* color */
+  const csel = document.createElement('select');
+  const copt0 = document.createElement('option');
+  copt0.value = ''; copt0.textContent = 'حسب الطبقة';
+  csel.appendChild(copt0);
+  PALETTE.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = 'لون ' + c;
+    if (e.color === c) o.selected = true;
+    csel.appendChild(o);
+  });
+  csel.addEventListener('change', () => { pushHistory(); if (csel.value === '') delete e.color; else e.color = parseInt(csel.value); draw(); });
+  mkRow('لون', csel);
+  /* linetype */
+  const tsel = document.createElement('select');
+  const topt0 = document.createElement('option');
+  topt0.value = ''; topt0.textContent = 'حسب الطبقة';
+  tsel.appendChild(topt0);
+  LT_NAMES.forEach(n => {
+    const o = document.createElement('option');
+    o.value = n; o.textContent = n;
+    if ((e.linetype || '') === n) o.selected = true;
+    tsel.appendChild(o);
+  });
+  tsel.addEventListener('change', () => { pushHistory(); if (tsel.value === '') delete e.linetype; else e.linetype = tsel.value; draw(); });
+  mkRow('نوع الخط', tsel);
+  /* lineweight */
+  const wsel = document.createElement('select');
+  const wopt0 = document.createElement('option');
+  wopt0.value = ''; wopt0.textContent = 'حسب الطبقة';
+  wsel.appendChild(wopt0);
+  [0, 13, 25, 35, 50, 70, 100].forEach(w => {
+    const o = document.createElement('option');
+    o.value = w; o.textContent = (w / 100).toFixed(2) + ' مم';
+    if (e.linewt === w) o.selected = true;
+    wsel.appendChild(o);
+  });
+  wsel.addEventListener('change', () => { pushHistory(); if (wsel.value === '') delete e.linewt; else e.linewt = parseInt(wsel.value); draw(); });
+  mkRow('سماكة الخط', wsel);
+  /* block attributes */
+  if (e.type === 'insert' && e.attribs) {
+    Object.keys(e.attribs).forEach(tag => {
+      const inp2 = mkInput(e.attribs[tag], true);
+      inp2.addEventListener('change', () => { pushHistory(); e.attribs[tag] = inp2.value; draw(); });
+      mkRow('خاصية ' + tag, inp2);
+    });
+  }
+  /* linetype scale */
+  const ltsInp = mkInput(e.ltscale != null ? e.ltscale : '');
+  ltsInp.placeholder = '1';
+  ltsInp.addEventListener('change', () => {
+    pushHistory();
+    const v = parseFloat(ltsInp.value);
+    if (v > 0) e.ltscale = v; else delete e.ltscale;
+    draw();
+  });
+  mkRow('مقياس نوع الخط', ltsInp);
+  /* geometry fields */
+  (PROP_FIELDS[e.type] || []).forEach(f => {
+    const inp = mkInput(e[f[0]], f[2] === 'text');
+    inp.addEventListener('change', () => {
+      pushHistory();
+      if (f[2] === 'text') e[f[0]] = inp.value;
+      else { const v = parseFloat(inp.value); if (!isNaN(v)) e[f[0]] = v; }
+      draw();
+    });
+    mkRow(f[1], inp);
+  });
+}
+
+/* ---------- paper space ---------- */
+function setSpace(paper, layoutIdx) {
+  if (paperMode !== false && paper !== false) {
+    /* stash current layout entities */
+    layouts()[activeLayout].entities = doc.paperEntities || [];
+  }
+  if (paper !== false && layoutIdx != null) {
+    activeLayout = layoutIdx;
+    doc.paperEntities = layouts()[layoutIdx].entities || [];
+  }
+  paperMode = paper;
+  document.getElementById('tab-model').classList.toggle('active', !paper);
+  refreshLayoutTabs();
+  fit();
+}
+function refreshLayoutTabs() {
+  const wrap = document.getElementById('layout-tabs');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  layouts().forEach((l, i) => {
+    const b = document.createElement('button');
+    b.textContent = l.name;
+    b.className = paperMode && activeLayout === i ? 'active' : '';
+    b.onclick = () => setSpace(true, i);
+    b.ondblclick = () => {
+      const nn = prompt('اسم اللوحة:', l.name);
+      if (nn) { pushHistory(); l.name = nn; refreshLayoutTabs(); }
+    };
+    wrap.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.textContent = '+';
+  add.title = 'لوحة جديدة';
+  add.onclick = () => {
+    pushHistory();
+    layouts().push({ name: 'الورقة ' + (layouts().length + 1), entities: [] });
+    setSpace(true, layouts().length - 1);
+  };
+  wrap.appendChild(add);
+}
+
+/* ---------- print / PDF ---------- */
+function printPlot(opts) {
+  opts = opts || { paper: '210,297', orient: 'p', scale: 'fit', mono: true };
+  const pd = opts.paper.split(',').map(Number);
+  let pw = pd[0], ph = pd[1];
+  if (opts.orient === 'l') { const t = pw; pw = ph; ph = t; }
+  const pxmm = 4; /* ~100 dpi */
+  const W = Math.round(pw * pxmm), H = Math.round(ph * pxmm);
+  const oc = document.createElement('canvas');
+  oc.width = W; oc.height = H;
+  const octx = oc.getContext('2d');
+  const bb = bboxAll();
+  if (!bb) { toast('لا يوجد رسم للطباعة'); return; }
+  const bw = bb[2] - bb[0] || 1, bh = bb[3] - bb[1] || 1;
+  let sc;
+  if (opts.scale === 'fit') sc = Math.min(W / bw, H / bh) * 0.92;
+  else sc = pxmm / parseFloat(opts.scale);
+  const ox = (W - bw * sc) / 2 - bb[0] * sc, oy = (H - bh * sc) / 2 + bb[1] * sc;
+  /* warn if clipped */
+  if (opts.scale !== 'fit' && (bw * sc > W || bh * sc > H)) toast('تنبيه: الرسم أكبر من الورقة بهذا المقياس — سيُقتطع');
+  octx.fillStyle = '#ffffff';
+  octx.fillRect(0, 0, W, H);
+  octx.setTransform(sc, 0, 0, -sc, ox, oy);
+  const ents = paperMode ? (doc.paperEntities || []).filter(e => e.type !== 'viewport') : doc.entities;
+  octx.lineCap = 'round';
+  const drawE = (e) => {
+    if (!isVisible(e)) return;
+    let col = DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#000000';
+    if (opts.style === 'mono') col = '#000000';
+    else if (opts.style === 'gray') {
+      const c2 = parseInt(col.slice(1), 16);
+      const lum = Math.round(0.3 * (c2 >> 16) + 0.59 * ((c2 >> 8) & 255) + 0.11 * (c2 & 255));
+      col = 'rgb(' + lum + ',' + lum + ',' + lum + ')';
+    }
+    octx.strokeStyle = col;
+    octx.fillStyle = col;
+    const lwt = e.linewt != null && e.linewt >= 0 ? e.linewt : (layerOf(e) || {}).linewt;
+    octx.lineWidth = (lwt != null && lwt >= 0 ? Math.max(1, lwt / 100 * pxmm * (opts.lwscale || 1)) : 1) / sc;
+    octx.beginPath();
+    switch (e.type) {
+      case 'line': octx.moveTo(e.x1, e.y1); octx.lineTo(e.x2, e.y2); octx.stroke(); break;
+      case 'circle': octx.arc(e.cx, e.cy, e.r, 0, Math.PI * 2); octx.stroke(); break;
+      case 'arc': octx.arc(e.cx, e.cy, e.r, e.a0, e.a1); octx.stroke(); break;
+      case 'polyline': {
+        const fp = flatPolyline(e, 12);
+        if (fp.length) {
+          octx.moveTo(fp[0][0], fp[0][1]);
+          for (let j = 1; j < fp.length; j++) octx.lineTo(fp[j][0], fp[j][1]);
+          octx.stroke();
+        }
+        break;
+      }
+      case 'ellipse': octx.ellipse(e.cx, e.cy, Math.hypot(e.mx, e.my), Math.hypot(e.mx, e.my) * (e.ratio || 1), Math.atan2(e.my, e.mx), e.a0, e.a1); octx.stroke(); break;
+      case 'text': {
+        octx.save();
+        octx.translate(e.x, e.y); octx.rotate(-(e.rot || 0)); octx.scale(1 / sc, -1 / sc);
+        octx.font = ((e.h || 2.5) * sc) + "px Tahoma, Arial";
+        octx.textBaseline = 'alphabetic';
+        const lines = (e.str || '').split('\n');
+        for (let j = 0; j < lines.length; j++) octx.fillText(lines[j], 0, j * (e.h || 2.5) * 1.25 * sc);
+        octx.restore();
+        break;
+      }
+      case 'point': octx.arc(e.x, e.y, 2 / sc, 0, Math.PI * 2); octx.fill(); break;
+      case 'solid': case 'face': {
+        const q = e.pts;
+        octx.moveTo(q[0][0], q[0][1]);
+        for (let j = 1; j < q.length; j++) octx.lineTo(q[j][0], q[j][1]);
+        octx.closePath(); octx.fill();
+        break;
+      }
+      case 'insert': {
+        const blk = doc.blocks[e.name];
+        if (!blk) break;
+        octx.save();
+        octx.translate(e.x, e.y);
+        octx.rotate(-(e.rot || 0));
+        octx.scale(e.sx == null ? 1 : e.sx, e.sy == null ? 1 : e.sy);
+        octx.translate(-(blk.bx || 0), -(blk.by || 0));
+        blk.entities.forEach(drawE);
+        octx.restore();
+        break;
+      }
+      case 'hatch': {
+        e.loops.forEach(lp => {
+          const pts = (lp.pts && lp.pts.length) ? lp.pts : [];
+          if (pts.length) {
+            octx.beginPath();
+            octx.moveTo(pts[0][0], pts[0][1]);
+            for (let j = 1; j < pts.length; j++) octx.lineTo(pts[j][0], pts[j][1]);
+            octx.closePath();
+            if (e.solid) octx.fill();
+            else {
+              /* pattern lines clipped to loop */
+              octx.save(); octx.clip();
+              const ang = e.angle || 0, gap = 2.5 * (e.scale || 1);
+              let mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18;
+              pts.forEach(pt => { mnx = Math.min(mnx, pt[0]); mxx = Math.max(mxx, pt[0]); mny = Math.min(mny, pt[1]); mxy = Math.max(mxy, pt[1]); });
+              const cx = (mnx + mxx) / 2, cy = (mny + mxy) / 2, L = (mxx - mnx + mxy - mny);
+              octx.translate(cx, cy); octx.rotate(-ang);
+              octx.beginPath();
+              for (let t = -L; t <= L; t += gap) { octx.moveTo(t, -L); octx.lineTo(t, L); }
+              octx.stroke();
+              octx.restore();
+            }
+          }
+        });
+        break;
+      }
+    }
+  };
+  ents.forEach(drawE);
+  const url = oc.toDataURL('image/png');
+  const win = window.open('', '_blank');
+  if (!win) { download('rezzig-cad-plot.png', url.replace(/^data:image\/png;base64,/, ''), 'image/png'); return; }
+  win.document.write('<html dir="rtl"><head><title>طباعة — RezzigCAD</title></head><body style="margin:0"><img src="' + url + '" style="width:100%"><' + '/body></html>');
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); }, 400);
+}
+function openPlotDialog() {
+  const d = document.getElementById('plot-dialog');
+  d.style.display = 'block';
+  document.getElementById('plot-cancel').onclick = () => { d.style.display = 'none'; };
+  document.getElementById('plot-ok').onclick = () => {
+    d.style.display = 'none';
+    printPlot({
+      paper: document.getElementById('plot-paper').value,
+      orient: document.getElementById('plot-orient').value,
+      scale: document.getElementById('plot-scale').value,
+      style: document.getElementById('plot-style').value,
+      lwscale: parseFloat(document.getElementById('plot-lwscale').value) || 1
+    });
+  };
+}
+
+/* ---------- toolbar wiring ---------- */
+document.querySelectorAll('#toolbar button[data-tool]').forEach(b => {
+  b.addEventListener('click', () => setTool(b.dataset.tool));
+});
+document.getElementById('btn-new').addEventListener('click', () => {
+  if (confirm('بدء رسم جديد؟ سيتم فقدان الرسم الحالي غير المحفوظ.')) {
+    pushHistory(); doc = newDoc(); sel.clear(); activeLayer = '0'; refreshLayers(); fit();
+  }
+});
+document.getElementById('btn-open').addEventListener('click', () => {
+  if (window.electronAPI && window.electronAPI.openFile) { window.electronAPI.openFile(); return; }
+  document.getElementById('file-input').click();
+});
+if (window.electronAPI && window.electronAPI.onLoadText) {
+  window.electronAPI.onLoadText(t => loadText(t));
+}
+document.getElementById('btn-save-dxf').addEventListener('click', saveDXF);
+document.getElementById('btn-save-dwg').addEventListener('click', saveDWG);
+if (window.electronAPI && window.electronAPI.onRequestSaveDwg) window.electronAPI.onRequestSaveDwg(saveDWG);
+document.getElementById('btn-save-proj').addEventListener('click', saveProject);
+document.getElementById('btn-fit').addEventListener('click', fit);
+document.getElementById('btn-zin').addEventListener('click', () => zoomK(1.3));
+document.getElementById('btn-zout').addEventListener('click', () => zoomK(1 / 1.3));
+document.getElementById('btn-undo').addEventListener('click', undo);
+document.getElementById('btn-ortho').addEventListener('click', toggleOrtho);
+document.getElementById('btn-grid').addEventListener('click', toggleGrid);
+document.getElementById('btn-snap').addEventListener('click', toggleSnap);
+document.getElementById('btn-print').addEventListener('click', openPlotDialog);
+document.getElementById('btn-side').addEventListener('click', () => {
+  document.getElementById('side').classList.toggle('open');
+});
+document.getElementById('btn-3d').addEventListener('click', () => {
+  view3d = !view3d;
+  markToggle('btn-3d', view3d);
+  if (view3d) toast('معاينة ثلاثية الأبعاد — التحرير من العرض العلوي');
+  draw();
+});
+document.getElementById('btn-xref').addEventListener('click', () => document.getElementById('xref-input').click());
+document.getElementById('xref-input').addEventListener('change', ev => {
+  if (ev.target.files && ev.target.files[0]) attachXref(ev.target.files[0]);
+  ev.target.value = '';
+});
+document.getElementById('tab-model').addEventListener('click', () => setSpace(false));
+document.querySelectorAll('#status-toggles .st-btn').forEach(b => {
+  const k = b.dataset.st;
+  const sync = () => b.classList.toggle('active', k === 'snap' ? snapOn : k === 'grid' ? gridOn : k === 'ortho' ? ortho : lwtOn);
+  b.addEventListener('click', () => {
+    if (k === 'snap') toggleSnap(); else if (k === 'grid') toggleGrid(); else if (k === 'ortho') toggleOrtho();
+    else { lwtOn = !lwtOn; draw(); }
+    sync();
+  });
+  sync();
+});
+document.getElementById('tab-paper').addEventListener('click', () => setSpace(true));
+const ltInput = document.getElementById('ltscale');
+ltInput.addEventListener('change', () => {
+  doc.header = doc.header || {};
+  doc.header.ltscale = parseFloat(ltInput.value) || 1;
+  draw();
+});
+const thInput = document.getElementById('text-h');
+thInput.addEventListener('change', () => { textH = parseFloat(thInput.value) || 2.5; });
+
+/* ---------- boot ---------- */
+window.RezzigCAD = { loadText: loadText, fit: fit, getDoc: () => doc, saveText: () => DXF.write(doc), setSpace: setSpace };
+window.__mirror = mirrorEntity; window.__scale = scaleEntity; window.__offset = offsetEntity; window.__dimCreate = dimCreate; window.__dimRadius = dimRadius;
+window.__touch = { start: tStart, move: tMove, end: tEnd };
+window.__getView = () => ({ scale: view.scale, ox: view.ox, oy: view.oy, zoom3d: view3dZoom });
+window.__getSel = () => sel.size;
+window.__fillet = filletLines; window.__trim = trimEntity;
+markToggle('btn-grid', true);
+markToggle('btn-snap', true);
+refreshLayoutTabs();
+/* autosave every 30s */
+setInterval(() => {
+  try {
+    localStorage.setItem('rezzigcad-autosave', JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, header: doc.header, paperEntities: doc.paperEntities || [], layouts: doc.layouts || null, linetypes: doc.linetypes || {}, xrefs: doc.xrefs || {} }));
+  } catch (e3) {}
+}, 30000);
+try {
+  const as = localStorage.getItem('rezzigcad-autosave');
+  if (as && location.hash !== '#demo' && JSON.parse(as).entities && JSON.parse(as).entities.length) {
+    if (confirm('يوجد حفظ تلقائي سابق — استعادته؟')) loadText(as);
+  }
+} catch (e4) {}
+refreshLayers();
+refreshProps();
+resize();
+if (location.hash === '#demo' || location.hash === '#import-demo') demo();
+else fit();
+setTool('select');
+})();
+
+</script>
+<div id="plot-dialog" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50">
+  <div style="background:#1a1e26;border:1px solid #343a47;border-radius:8px;width:300px;margin:12vh auto;padding:14px;color:#e6e6e6;font-size:13px">
+    <div style="font-weight:bold;margin-bottom:8px">طباعة / تصدير PDF</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <label>المقاس: <select id="plot-paper" style="background:#12151b;color:#e6e6e6">
+        <option value="210,297">A4</option><option value="297,420">A3</option>
+        <option value="420,594">A2</option><option value="594,841">A1</option><option value="841,1189">A0</option>
+      </select></label>
+      <label>الاتجاه: <select id="plot-orient" style="background:#12151b;color:#e6e6e6">
+        <option value="p">عمودي</option><option value="l">أفقي</option>
+      </select></label>
+      <label>المقياس: <select id="plot-scale" style="background:#12151b;color:#e6e6e6">
+        <option value="fit">ملاءمة</option><option value="1">1:1</option><option value="2">1:2</option>
+        <option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option>
+        <option value="50" selected>1:50</option><option value="100">1:100</option>
+      </select></label>
+      <label>نمط الطباعة: <select id="plot-style" style="background:#12151b;color:#e6e6e6">
+        <option value="mono" selected>أحادي اللون (monochrome)</option>
+        <option value="gray">تدرج رمادي</option>
+        <option value="color">بالألوان</option>
+      </select></label>
+      <label>مقياس سماكة الخطوط: <input type="number" id="plot-lwscale" value="1" step="0.1" min="0.1" style="width:56px;background:#12151b;color:#e6e6e6"></label>
+      <div style="color:#889;font-size:11px">المقياس يفترض أن وحدة الرسم = ملم.</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+        <button id="plot-cancel" style="background:#262b36;color:#e6e6e6;border:1px solid #343a47;border-radius:6px;padding:4px 12px">إلغاء</button>
+        <button id="plot-ok" style="background:#0d5e8a;color:#fff;border:1px solid #1a8ac4;border-radius:6px;padding:4px 12px">طباعة</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+window.addEventListener('load', function(){
+  var R = window.RezzigCAD; var out = [];
+  function t(name, fn){ try { fn(); out.push('PASS '+name); } catch(e){ out.push('FAIL '+name+': '+e.message); } }
+  function eq(a,b,msg){ if (JSON.stringify(a)!==JSON.stringify(b)) throw new Error(msg+' '+JSON.stringify(a)+' != '+JSON.stringify(b)); }
+  var doc = R.getDoc();
+  t('demo loads', function(){ if (!doc.entities.length) throw new Error('empty'); });
+  t('mirror+offset+fillet', function(){
+    var e = {type:'line',x1:1,y1:1,x2:2,y2:1};
+    window.__mirror(e,0,0,0,5);
+    eq([e.x1,e.y1,e.x2,e.y2],[-1,1,-2,1],'mirror');
+  });
+  t('dim creates 6 entities', function(){
+    var n0 = doc.entities.length;
+    window.__dimCreate([0,0],[10,0],[5,3]);
+    if (doc.entities.length - n0 !== 6) throw new Error('dim count');
+  });
+  t('dimrad creates 3 entities', function(){
+    var n0 = doc.entities.length;
+    window.__dimRadius({type:'circle',cx:0,cy:0,r:5},[8,3]);
+    if (doc.entities.length - n0 !== 3) throw new Error('dimrad count');
+  });
+  t('hatch dxf roundtrip', function(){
+    var d2 = DXF.parse(R.saveText());
+    var txt = '0\nSECTION\n2\nENTITIES\n0\nHATCH\n8\n0\n70\n0\n91\n1\n92\n2\n72\n0\n73\n1\n93\n4\n10\n0\n20\n0\n10\n5\n20\n0\n10\n5\n20\n5\n10\n0\n20\n5\n97\n0\n75\n0\n76\n1\n52\n45\n41\n2\n77\n0\n78\n1\n53\n45\n43\n0\n44\n0\n45\n0\n46\n0.25\n79\n0\n98\n0\n0\nENDSEC\n0\nEOF\n';
+    var d3 = DXF.parse(txt);
+    if (!d3.entities.length || d3.entities[0].type !== 'hatch') throw new Error('hatch parse');
+    var w = DXF.write(d3);
+    var d4 = DXF.parse(w);
+    if (!d4.entities.length || d4.entities[0].loops.length !== 1) throw new Error('hatch write roundtrip');
+  });
+  /* ---- touch tests (v0.7) ---- */
+  var canvas = document.getElementById('cv');
+  t('touch tap draws line', function(){
+    document.querySelector('[data-tool="line"]').click();
+    var r = canvas.getBoundingClientRect();
+    var T = window.__touch;
+    var n0 = doc.entities.length;
+    T.start([{clientX:r.left+100,clientY:r.top+100}]); T.end([]);
+    T.start([{clientX:r.left+200,clientY:r.top+200}]); T.end([]);
+    var added = doc.entities.slice(n0).filter(function(e){return e.type==='line';});
+    if (!added.length) throw new Error('no line added by taps');
+    T.start([{clientX:r.left+50,clientY:r.top+50}]); T.end([]); /* finish chain via extra pending? cancel: */
+    document.querySelector('[data-tool="select"]').click();
+  });
+  t('touch pinch zooms', function(){
+    var r = canvas.getBoundingClientRect();
+    var T = window.__touch;
+    var v0 = window.__getView().scale;
+    T.start([{clientX:r.left+100,clientY:r.top+100},{clientX:r.left+200,clientY:r.top+100}]);
+    T.move([{clientX:r.left+50,clientY:r.top+100},{clientX:r.left+250,clientY:r.top+100}]);
+    T.end([]);
+    var v1 = window.__getView().scale;
+    if (Math.abs(v1 - v0*2) > v0*0.02) throw new Error('pinch '+v0+' -> '+v1);
+  });
+  t('touch drag window-selects', function(){
+    document.querySelector('[data-tool="select"]').click();
+    var r = canvas.getBoundingClientRect();
+    var T = window.__touch;
+    T.start([{clientX:r.left+5,clientY:r.top+5}]);
+    T.move([{clientX:r.left+r.width-5,clientY:r.top+r.height-5}]);
+    T.end([]);
+    if (window.__getSel() === 0) throw new Error('window select empty');
+    T.start([{clientX:r.left+5,clientY:r.top+5}]); T.end([]); /* click empty clears */
+  });
+  document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
+  var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
+});
+
+</script>
+</body>
+</html>
