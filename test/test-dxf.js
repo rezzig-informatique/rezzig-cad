@@ -1,0 +1,459 @@
+// Node test for dxf.js parser/writer roundtrip.
+const DXF = require('../src/dxf.js');
+const fs = require('fs');
+
+const sample = `0
+SECTION
+2
+HEADER
+9
+$ACADVER
+1
+AC1021
+9
+$INSUNITS
+70
+4
+0
+ENDSEC
+0
+SECTION
+2
+TABLES
+0
+TABLE
+2
+LAYER
+70
+3
+0
+LAYER
+2
+Walls
+70
+0
+62
+1
+6
+CONTINUOUS
+0
+LAYER
+2
+Doors
+70
+0
+62
+3
+6
+CONTINUOUS
+0
+LAYER
+2
+Hidden
+70
+1
+62
+5
+6
+CONTINUOUS
+0
+ENDTAB
+0
+ENDSEC
+0
+SECTION
+2
+BLOCKS
+0
+BLOCK
+8
+0
+2
+Chair
+70
+0
+10
+0.0
+20
+0.0
+30
+0.0
+3
+Chair
+0
+CIRCLE
+8
+0
+10
+0.5
+20
+0.5
+30
+0.0
+40
+0.5
+0
+LINE
+8
+0
+10
+0.0
+20
+1.0
+30
+0.0
+11
+1.0
+21
+1.0
+31
+0.0
+0
+ENDBLK
+8
+0
+0
+ENDSEC
+0
+SECTION
+2
+ENTITIES
+0
+LINE
+8
+Walls
+10
+0.0
+20
+0.0
+30
+0.0
+11
+10.0
+21
+0.0
+31
+0.0
+0
+LWPOLYLINE
+8
+Walls
+90
+4
+70
+1
+10
+0.0
+20
+0.0
+42
+0.0
+10
+10.0
+20
+0.0
+42
+0.5
+10
+10.0
+20
+8.0
+42
+0.0
+10
+0.0
+20
+8.0
+42
+-0.3
+0
+POLYLINE
+8
+Walls
+66
+1
+70
+1
+0
+VERTEX
+8
+Walls
+10
+20.0
+20
+20.0
+42
+0.4
+0
+VERTEX
+8
+Walls
+10
+25.0
+20
+20.0
+42
+0.0
+0
+VERTEX
+8
+Walls
+10
+25.0
+20
+25.0
+42
+0.0
+0
+SEQEND
+0
+CIRCLE
+8
+Doors
+10
+5.0
+20
+4.0
+30
+0.0
+40
+1.2
+0
+ARC
+8
+Doors
+10
+3.0
+20
+0.0
+30
+0.0
+40
+2.0
+50
+0.0
+51
+90.0
+0
+ELLIPSE
+8
+Doors
+10
+6.0
+20
+6.0
+30
+0.0
+11
+2.0
+21
+0.0
+31
+0.0
+40
+0.5
+41
+0.0
+42
+6.283185307
+0
+TEXT
+8
+Doors
+10
+1.0
+20
+9.0
+30
+0.0
+40
+1.5
+1
+Room 101
+50
+0.0
+0
+MTEXT
+8
+Doors
+10
+4.0
+20
+9.0
+30
+0.0
+40
+1.0
+3
+{\\fArial;Hel
+3
+lo\\PWorld}
+0
+POINT
+8
+Doors
+10
+7.0
+20
+7.0
+30
+0.0
+0
+SOLID
+8
+Doors
+10
+0.0
+20
+0.0
+30
+0.0
+11
+1.0
+21
+0.0
+31
+0.0
+12
+0.0
+22
+1.0
+32
+0.0
+13
+1.0
+23
+1.0
+33
+0.0
+0
+SPLINE
+8
+Doors
+70
+8
+71
+3
+10
+0.0
+20
+0.0
+30
+0.0
+10
+1.0
+20
+2.0
+30
+0.0
+10
+3.0
+20
+1.0
+30
+0.0
+0
+INSERT
+8
+Doors
+2
+Chair
+10
+8.0
+20
+8.0
+30
+0.0
+41
+2.0
+42
+2.0
+50
+45.0
+0
+HATCH
+8
+Walls
+10
+0.0
+20
+0.0
+30
+0.0
+0
+DIMENSION
+8
+Walls
+10
+1.0
+20
+1.0
+30
+0.0
+0
+ENDSEC
+0
+EOF
+`;
+
+const doc = DXF.parse(sample);
+let fails = 0;
+function check(label, cond) {
+  console.log((cond ? 'PASS' : 'FAIL') + '  ' + label);
+  if (!cond) fails++;
+}
+
+check('layers parsed (Walls, Doors, Hidden)', !!doc.layers['Walls'] && !!doc.layers['Doors'] && !!doc.layers['Hidden']);
+check('layer Walls color=1 (red)', doc.layers['Walls'] && doc.layers['Walls'].color === 1);
+check('layer Hidden not visible (frozen)', doc.layers['Hidden'] && doc.layers['Hidden'].visible === false);
+check('block Chair with 2 entities', doc.blocks['Chair'] && doc.blocks['Chair'].entities.length === 2);
+check('entity count = 12 (14 minus HATCH/DIMENSION skipped)', doc.entities.length === 12);
+check('skipped HATCH + DIMENSION counted', doc.skipped['HATCH'] === 1 && doc.skipped['DIMENSION'] === 1);
+
+const byType = t => doc.entities.filter(e => e.type === t);
+check('LINE ok', byType('line').length === 1 && byType('line')[0].x2 === 10);
+const pl = byType('polyline').find(p => p.closed && p.points.length === 4);
+check('LWPOLYLINE 4 pts closed with bulge 0.5', !!pl && Math.abs(pl.bulges[1] - 0.5) < 1e-12 && Math.abs(pl.bulges[3] + 0.3) < 1e-12);
+const op = byType('polyline').find(p => p.points.length === 3);
+check('old POLYLINE/VERTEX 3 pts closed bulge 0.4', !!op && op.closed && Math.abs(op.bulges[0] - 0.4) < 1e-12);
+check('ARC angles deg->rad', Math.abs(byType('arc')[0].a1 - Math.PI / 2) < 1e-9);
+check('ELLIPSE ratio 0.5', Math.abs(byType('ellipse')[0].ratio - 0.5) < 1e-12);
+check('TEXT content', byType('text').some(t => t.str === 'Room 101'));
+check('MTEXT stripped -> "Hello\\nWorld"', byType('text').some(t => t.str === 'Hello\nWorld'));
+check('SPLINE approximated as 3-point polyline', byType('polyline').some(p => p.approx && p.points.length === 3));
+check('INSERT Chair scale 2 rot 45', byType('insert').length === 1 && byType('insert')[0].sx === 2 && Math.abs(byType('insert')[0].rot - Math.PI / 4) < 1e-9);
+check('SOLID quad', byType('solid').length === 1 && byType('solid')[0].pts.length === 4);
+check('INSUNITS=4', doc.header.insunits === 4);
+
+// bulge geometry sanity: quarter-circle bulge tan(22.5 deg) on unit chord => r = 0.5/sin(45 deg)
+const arc = DXF.segArc([0, 0], [1, 0], Math.tan(Math.PI / 8));
+check('segArc quarter-circle bulge gives r=sqrt(2)/2', !!arc && Math.abs(arc.r - Math.SQRT1_2) < 1e-9 && arc.ccw === true);
+const sem = DXF.segArc([0, 0], [1, 0], 1);
+check('segArc bulge=1 gives semicircle r=0.5', !!sem && Math.abs(sem.r - 0.5) < 1e-9);
+const arc2 = DXF.segArc([0, 0], [1, 0], -1);
+check('segArc negative bulge clockwise', !!arc2 && arc2.ccw === false);
+
+// roundtrip
+const out = DXF.write(doc);
+const doc2 = DXF.parse(out);
+check('roundtrip entity count preserved', doc2.entities.length === doc.entities.length);
+check('roundtrip layers preserved', !!doc2.layers['Walls'] && !!doc2.layers['Doors']);
+check('roundtrip block Chair preserved', !!doc2.blocks['Chair']);
+check('roundtrip bulges preserved', (() => {
+  const p2 = doc2.entities.find(e => e.type === 'polyline' && e.points.length === 4);
+  return !!p2 && Math.abs(p2.bulges[1] - 0.5) < 1e-6;
+})());
+check('roundtrip arc preserved', doc2.entities.some(e => e.type === 'arc'));
+check('roundtrip insert preserved', doc2.entities.some(e => e.type === 'insert' && e.name === 'Chair'));
+
+// CRLF tolerance
+const doc3 = DXF.parse(sample.replace(/\n/g, '\r\n'));
+check('CRLF line endings parse identically', doc3.entities.length === doc.entities.length);
+
+// garbage tolerance
+const doc4 = DXF.parse('junk\n0\nEOF\n');
+check('garbage file does not crash', !!doc4 && doc4.entities.length === 0);
+
+fs.writeFileSync('/downloads/rezzig-cad/sample-test.dxf', sample);
+console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
+process.exit(fails === 0 ? 0 : 1);
