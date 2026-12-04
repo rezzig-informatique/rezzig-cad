@@ -53,7 +53,7 @@ jobs:
           cp programs/dwg2dxf.exe programs/dxf2dwg.exe ../bin/
           # copy runtime DLLs the converters depend on (msys2/mingw)
           for f in programs/dwg2dxf.exe programs/dxf2dwg.exe; do
-            ldd "$f" | grep -i mingw | awk '{print $3}' | xargs -r -I{} cp {} ../bin/
+            ldd "$f" | grep -i mingw | awk '{print $3}' | xargs -r -I{} cp {} ../bin/ || true
           done
           ls -la ../bin
 
@@ -69,12 +69,12 @@ jobs:
       - name: Install and build portable exe
         run: |
           npm install --no-save electron@${{ matrix.electron }} electron-builder@24
-          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.16.0-${{ matrix.suffix }}.exe
+          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.19.0-${{ matrix.suffix }}.exe
 
       - name: Checksums
         run: |
           cd dist
-          sha256sum RezzigCAD-0.16.0-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
+          sha256sum RezzigCAD-0.19.0-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
 
       - uses: actions/upload-artifact@v4
         with:
