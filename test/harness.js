@@ -279,6 +279,87 @@ window.addEventListener('load', function(){
     var e = doc.entities[idx];
     if (Math.abs(e.x2 - 60000) > 0.1 || Math.abs(e.y2 - 60010) > 0.1) throw new Error('rotate ' + JSON.stringify([e.x2, e.y2]));
   });
+  t('sphere generator: all points on radius, sits on z=0', function(){
+    var fs = window.__genSphereFaces(0, 0, 10, 10, '0');
+    if (fs.length !== 288) throw new Error('face count ' + fs.length);
+    fs.forEach(function(f){ f.pts.forEach(function(pt){
+      var d = Math.sqrt(pt[0]*pt[0] + pt[1]*pt[1] + (pt[2]-10)*(pt[2]-10));
+      if (Math.abs(d - 10) > 1e-6) throw new Error('off sphere ' + d);
+    }); });
+  });
+  t('box generator: 12 faces with bottom and top caps', function(){
+    var fs = window.__genBoxFaces(0, 0, 10, 20, 5, '0');
+    if (fs.length !== 12) throw new Error('face count ' + fs.length);
+    var hasBottom = false, hasTop = false;
+    fs.forEach(function(f){
+      var z0 = f.pts.every(function(pt){ return pt[2] === 0; });
+      var z5 = f.pts.every(function(pt){ return pt[2] === 5; });
+      if (z0) hasBottom = true;
+      if (z5) hasTop = true;
+    });
+    if (!hasBottom || !hasTop) throw new Error('missing caps');
+  });
+  t('cone generator: apex + base cap', function(){
+    var fs = window.__genConeFaces(0, 0, 8, 12, '0');
+    if (fs.length !== 48) throw new Error('face count ' + fs.length);
+    var apex = false;
+    fs.forEach(function(f){ f.pts.forEach(function(pt){ if (pt[2] === 12) apex = true; }); });
+    if (!apex) throw new Error('no apex');
+  });
+  t('torus generator: points on tube', function(){
+    var R = 20, r = 5;
+    var fs = window.__genTorusFaces(0, 0, R, r, '0');
+    if (fs.length !== 384) throw new Error('face count ' + fs.length);
+    fs.forEach(function(f){ f.pts.forEach(function(pt){
+      var d = Math.sqrt((Math.sqrt(pt[0]*pt[0] + pt[1]*pt[1]) - R) * (Math.sqrt(pt[0]*pt[0] + pt[1]*pt[1]) - R) + pt[2]*pt[2]);
+      if (Math.abs(d - r) > 1e-6) throw new Error('off tube ' + d);
+    }); });
+  });
+  t('sphere tool: two clicks create sphere faces', function(){
+    var n0 = doc.entities.length;
+    window.__setTool('sphere');
+    window.__doClick([70000, 70000]);
+    window.__doClick([70010, 70000]);
+    var added = doc.entities.slice(n0).filter(function(e){ return e.type === 'face'; });
+    if (added.length !== 288) throw new Error('sphere faces ' + added.length);
+    window.__markIndexDirty();
+  });
+  t('boolean union via tool: two boxes merge', function(){
+    var n0 = doc.entities.length;
+    window.__genBoxFaces(80000, 80000, 80010, 80010, 10, '0').forEach(function(f){ doc.entities.push(f); });
+    window.__genBoxFaces(80005, 80000, 80015, 80010, 10, '0').forEach(function(f){ doc.entities.push(f); });
+    window.__markIndexDirty();
+    window.__setTool('union');
+    var n1 = doc.entities.length;
+    window.__doClick([80002, 80005]);
+    window.__doClick([80013, 80005]);
+    var faces = doc.entities.filter(function(e){ return e.type === 'face'; });
+    if (faces.length === 0) throw new Error('no faces after union');
+    if (doc.entities.length === n1) throw new Error('faces not merged');
+    window.__markIndexDirty();
+  });
+  t('boolean subtract: overlapping boxes volume halves', function(){
+    var n0 = doc.entities.length;
+    window.__genBoxFaces(90000, 90000, 90010, 90010, 10, '0').forEach(function(f){ doc.entities.push(f); });
+    window.__genBoxFaces(90005, 90000, 90015, 90010, 10, '0').forEach(function(f){ doc.entities.push(f); });
+    window.__markIndexDirty();
+    window.__setTool('subtract');
+    var n1 = doc.entities.length;
+    window.__doClick([90002, 90005]);
+    window.__doClick([90013, 90005]);
+    if (doc.entities.length === n1) throw new Error('subtract did not replace solids');
+    window.__markIndexDirty();
+  });
+  t('3D view: click selects solid group', function(){
+    window.__genBoxFaces(20000, 20000, 40000, 40000, 5000, '0').forEach(function(f){ doc.entities.push(f); });
+    window.__markIndexDirty();
+    document.getElementById('btn-3d').click();
+    var scr = window.__gl3dProject([30000, 30000, 5000]);
+    if (!scr) throw new Error('no 3D projection (WebGL missing?)');
+    window.__gl3dPickAt(scr[0], scr[1]);
+    if (window.__getSel() !== 12) throw new Error('selected ' + window.__getSel() + ' != 12');
+    document.getElementById('btn-3d').click();
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });

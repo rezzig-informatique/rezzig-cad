@@ -734,6 +734,6 @@ check('XLINE/RAY write+parse roundtrip', (() => {
   return !!xl && Math.abs(xl.dx - 1) < 1e-6 && Math.abs(xl.dy) < 1e-6 && !!ry && Math.abs(ry.dy - 1) < 1e-6;
 })());
 
-fs.writeFileSync('/tmp/rezzig-sample-test.dxf', sample);
+fs.writeFileSync(require('os').tmpdir() + '/rezzig-sample-test.dxf', sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);
