@@ -165,7 +165,7 @@ function rotateEntity(e, cx, cy, ang) {
     case 'text': { const a = R(e.x, e.y); e.x = a[0]; e.y = a[1]; e.rot = (e.rot || 0) + ang; break; }
     case 'point': { const a = R(e.x, e.y); e.x = a[0]; e.y = a[1]; break; }
     case 'insert': { const a = R(e.x, e.y); e.x = a[0]; e.y = a[1]; e.rot = (e.rot || 0) + ang; break; }
-    case 'solid': case 'face': e.pts = e.pts.map(p => R(p[0], p[1])); break;
+    case 'solid': case 'face': e.pts = e.pts.map(p => { const q = R(p[0], p[1]); return p.length > 2 ? [q[0], q[1], p[2]] : q; }); break;
   }
 }
 function cloneEntity(e) { return JSON.parse(JSON.stringify(e)); }
@@ -700,7 +700,7 @@ function gripsOf(e) {
       if (e.x != null) g.push(P(() => [e.x, e.y], (x, y) => { e.x = x; e.y = y; }));
       break;
     case 'solid': case 'face':
-      e.pts.forEach((pt, i) => g.push(P(() => pt, (x, y) => { e.pts[i] = [x, y]; })));
+      e.pts.forEach((pt, i) => g.push(P(() => pt, (x, y) => { e.pts[i] = pt.length > 2 ? [x, y, pt[2]] : [x, y]; })));
       break;
   }
   return g;
@@ -1239,7 +1239,7 @@ const HINTS = {
   insert: 'إدراج: انقر نقطة الإدراج',
   dim: 'بُعد: انقر نقطتي القياس ثم موضع خط البُعد',
   dimrad: 'نصف قطر: انقر قوساً أو دائرة ثم موضع النص',
-  hatch: 'هاشور: انقر متعدد خطوط مغلقاً ثم أدخل النمط',
+  hatch: 'هاشور: انقر داخل منطقة مغلقة أو على متعدد خطوط مغلق',
   dist: 'مسافة: انقر نقطتين لقياس المسافة',
   id: 'إحداثيات: انقر نقطة لعرض إحداثياتها',
   area: 'مساحة: انقر متعدد خطوط مغلقاً لقياس مساحته',
@@ -1256,7 +1256,7 @@ function mapEntityPts(e, f) {
     }
     case 'polyline': e.points = e.points.map(p => f(p[0], p[1])); break;
     case 'text': case 'point': case 'insert': { const c = f(e.x, e.y); e.x = c[0]; e.y = c[1]; break; }
-    case 'solid': case 'face': e.pts = e.pts.map(p => f(p[0], p[1])); break;
+    case 'solid': case 'face': e.pts = e.pts.map(p => { const q = f(p[0], p[1]); return p.length > 2 ? [q[0], q[1], p[2]] : q; }); break;
     case 'xline': case 'ray': { const c = f(e.x, e.y); const d = f(e.x + e.dx, e.y + e.dy); e.x = c[0]; e.y = c[1]; e.dx = d[0] - c[0]; e.dy = d[1] - c[1]; break; }
     case 'hatch': e.loops.forEach(lp => {
       lp.pts = lp.pts.map(p => f(p[0], p[1]));
@@ -1738,6 +1738,157 @@ function booleanOp(tool, g1, g2) {
   doc.entities = doc.entities.filter((_, i) => !rm[i]).concat(res.map(f => ({ type: 'face', layer: f.layer || activeLayer, pts: f.pts })));
   markIndexDirty();
   return true;
+}
+
+/* ---------- hatch by interior point (raster flood fill over visible edges) ---------- */
+function hatchSampleArc(cx, cy, rx, ry, rot, a0, a1) {
+  let sweep = a1 - a0;
+  while (sweep <= 1e-9) sweep += Math.PI * 2;
+  const n = Math.max(10, Math.ceil(sweep / 0.12));
+  const pts = [];
+  const cr = Math.cos(rot || 0), sr = Math.sin(rot || 0);
+  for (let i = 0; i <= n; i++) {
+    const t = a0 + sweep * i / n;
+    const X = rx * Math.cos(t), Y = ry * Math.sin(t);
+    pts.push([cx + X * cr - Y * sr, cy + X * sr + Y * cr]);
+  }
+  return pts;
+}
+function hatchTraceEdges(c2, W, H) {
+  let ents = doc.entities;
+  try { const fd = DXF.flatten(doc); if (fd && fd.entities) ents = fd.entities; } catch (e) {}
+  const lw = 2.5 / view.scale;
+  c2.strokeStyle = '#fff'; c2.fillStyle = '#fff'; c2.lineWidth = lw;
+  const L = Math.hypot(W, H) / view.scale;
+  const poly = (pts, close, fill) => {
+    if (!pts || pts.length < 2) return;
+    c2.beginPath();
+    c2.moveTo(pts[0][0], pts[0][1]);
+    for (let j = 1; j < pts.length; j++) c2.lineTo(pts[j][0], pts[j][1]);
+    if (close) { c2.closePath(); if (fill) c2.fill(); }
+    c2.stroke();
+  };
+  ents.forEach(e => {
+    if (!isVisible(e)) return;
+    switch (e.type) {
+      case 'line': c2.beginPath(); c2.moveTo(e.x1, e.y1); c2.lineTo(e.x2, e.y2); c2.stroke(); break;
+      case 'xline': case 'ray': {
+        const d = Math.hypot(e.dx, e.dy) || 1, ux = e.dx / d, uy = e.dy / d;
+        c2.beginPath();
+        c2.moveTo(e.x - ux * (e.type === 'ray' ? 0 : L), e.y - uy * (e.type === 'ray' ? 0 : L));
+        c2.lineTo(e.x + ux * L, e.y + uy * L);
+        c2.stroke();
+        break;
+      }
+      case 'polyline': poly(flatPolyline(e, 12), !!e.closed, false); break;
+      case 'circle': poly(hatchSampleArc(e.cx, e.cy, e.r, e.r, 0, 0, Math.PI * 2), true, false); break;
+      case 'arc': poly(hatchSampleArc(e.cx, e.cy, e.r, e.r, 0, e.a0, e.a1), false, false); break;
+      case 'ellipse': {
+        const rx = Math.hypot(e.mx, e.my), ry = rx * (e.ratio == null ? 1 : e.ratio), rot = Math.atan2(e.my, e.mx);
+        const full = Math.abs((e.a1 - e.a0) - Math.PI * 2) < 1e-6 || (e.a0 == null);
+        poly(hatchSampleArc(e.cx, e.cy, rx, ry, rot, e.a0 || 0, e.a1 == null ? Math.PI * 2 : e.a1), full, false);
+        break;
+      }
+      case 'solid': case 'face': poly(e.pts, true, true); break;
+      case 'hatch': (e.loops || []).forEach(lp => {
+        const pts = lp.poly ? flatPolyline({ points: lp.pts, bulges: lp.bulges, closed: lp.closed }, 12) : (lp.pts || []);
+        poly(pts, true, false);
+      }); break;
+      default: break; /* text/point/insert (already flattened) do not form boundaries */
+    }
+  });
+}
+function hatchMooreBoundary(mask, W, H) {
+  const cw = [[-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1]]; /* W,NW,N,NE,E,SE,S,SW */
+  let s = null;
+  for (let y = 0; y < H && !s; y++) for (let x = 0; x < W; x++) if (mask[y * W + x] === 2) { s = [x, y]; break; }
+  if (!s) return null;
+  const out = [s.slice()];
+  let cur = s.slice(), bd = 0, firstNd = -1;
+  const maxIter = 12 * W * H;
+  for (let iter = 0; iter < maxIter; iter++) {
+    let nd = -1;
+    for (let k = 1; k <= 8; k++) {
+      const d = (bd + k) % 8;
+      const nx = cur[0] + cw[d][0], ny = cur[1] + cw[d][1];
+      if (nx >= 0 && nx < W && ny >= 0 && ny < H && mask[ny * W + nx] === 2) { nd = d; break; }
+    }
+    if (nd < 0) break;
+    if (cur[0] === s[0] && cur[1] === s[1] && firstNd >= 0 && nd === firstNd) break; /* Jacob's stop */
+    if (firstNd < 0) firstNd = nd;
+    cur = [cur[0] + cw[nd][0], cur[1] + cw[nd][1]];
+    bd = (nd + 4) % 8;
+    out.push(cur.slice());
+  }
+  return out;
+}
+function hatchDP(pts, tol) {
+  if (pts.length < 4) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const seg = stack.pop(); const a = pts[seg[0]], b = pts[seg[1]];
+    let dmax = 0, idx = -1;
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1e-12;
+    for (let i = seg[0] + 1; i < seg[1]; i++) {
+      const d = Math.abs((pts[i][0] - a[0]) * dy - (pts[i][1] - a[1]) * dx) / len;
+      if (d > dmax) { dmax = d; idx = i; }
+    }
+    if (dmax > tol && idx > 0) { keep[idx] = 1; stack.push([seg[0], idx], [idx, seg[1]]); }
+  }
+  const out = [];
+  for (let i = 0; i < pts.length; i++) if (keep[i]) out.push(pts[i]);
+  return out;
+}
+function hatchPickRegion(wx, wy) {
+  const W = Math.min(2048, Math.max(64, Math.round(canvas.width / dpr)));
+  const H = Math.min(2048, Math.max(64, Math.round(canvas.height / dpr)));
+  const oc = document.createElement('canvas'); oc.width = W; oc.height = H;
+  const c2 = oc.getContext('2d', { willReadFrequently: true });
+  c2.setTransform(view.scale, 0, 0, -view.scale, view.ox, view.oy);
+  hatchTraceEdges(c2, W, H);
+  c2.setTransform(1, 0, 0, 1, 0, 0);
+  const img = c2.getImageData(0, 0, W, H).data;
+  const mask = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) if (img[i * 4 + 3] > 100) mask[i] = 1;
+  let px = Math.round(w2sX(wx)), py = Math.round(w2sY(wy));
+  if (px < 0 || py < 0 || px >= W || py >= H) { window.__hatchDebug = { stage: 'range', px: px, py: py, W: W, H: H }; return null; }
+  if (mask[py * W + px]) {
+    let ok = false;
+    for (let r = 1; r <= 3 && !ok; r++)
+      for (let dy = -r; dy <= r && !ok; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          const nx = px + dx, ny = py + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          if (!mask[ny * W + nx]) { px = nx; py = ny; ok = true; break; }
+        }
+    if (!ok) { window.__hatchDebug = { stage: 'edge', px: px, py: py, W: W, H: H }; return null; }
+  }
+  const stack = [py * W + px];
+  mask[py * W + px] = 2;
+  let touchesBorder = false, count = 1;
+  while (stack.length) {
+    const i = stack.pop(); const x = i % W, y = (i - x) / W;
+    if (x === 0 || y === 0 || x === W - 1 || y === H - 1) { touchesBorder = true; continue; }
+    if (!mask[i - 1]) { mask[i - 1] = 2; stack.push(i - 1); count++; }
+    if (!mask[i + 1]) { mask[i + 1] = 2; stack.push(i + 1); count++; }
+    if (!mask[i - W]) { mask[i - W] = 2; stack.push(i - W); count++; }
+    if (!mask[i + W]) { mask[i + W] = 2; stack.push(i + W); count++; }
+  }
+  if (touchesBorder) { window.__hatchDebug = { stage: 'border', px: px, py: py, W: W, H: H, count: count }; return null; } /* region not closed within the visible view */
+  if (count < 9) { window.__hatchDebug = { stage: 'tiny', px: px, py: py, W: W, H: H, count: count }; return null; }
+  let bnd = hatchMooreBoundary(mask, W, H);
+  if (!bnd || bnd.length < 3) { window.__hatchDebug = { stage: 'moore', raw: bnd ? bnd.length : -1 }; return null; }
+  if (bnd.length > 1 && bnd[0][0] === bnd[bnd.length - 1][0] && bnd[0][1] === bnd[bnd.length - 1][1]) bnd.pop();
+  window.__hatchDebug = { stage: 'pre-dp', raw: bnd.length };
+  bnd = hatchDP(bnd, 0.8);
+  if (bnd.length < 3) { window.__hatchDebug = { stage: 'dp', px: px, py: py, W: W, H: H, count: count }; return null; }
+  const pts = bnd.map(q => s2w(q[0], q[1]));
+  let area = 0;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  if (Math.abs(area) < 1e-8) return null;
+  if (area < 0) pts.reverse();
+  return pts;
 }
 
 function doClick(p) {
@@ -2445,16 +2596,23 @@ function doClick(p) {
     }
     case 'hatch': {
       const idx = pickAt(p[0], p[1]);
-      if (idx < 0) break;
-      const e0 = doc.entities[idx];
-      if (e0.type !== 'polyline' || !e0.closed) { toast('انقر متعدد خطوط مغلقاً'); break; }
+      let loop = null;
+      if (idx >= 0) {
+        const e0 = doc.entities[idx];
+        if (e0.type === 'polyline' && e0.closed)
+          loop = { poly: true, closed: true, pts: e0.points.map(pt => [pt[0], pt[1]]), bulges: (e0.bulges || []).map(b => b), edges: [] };
+      }
+      if (!loop) {
+        const pts = hatchPickRegion(p[0], p[1]);
+        if (!pts) { toast('المنطقة غير مغلقة داخل الشاشة (قرّب العرض أو انقر متعدد خطوط مغلقاً)'); break; }
+        loop = { poly: true, closed: true, pts: pts, bulges: pts.map(() => 0), edges: [] };
+      }
       const pat = prompt('النمط (مصمت أو ANSI31 أو خطوط):', 'مصمت');
       if (pat == null) { pending = []; break; }
       pushHistory();
       const solid = pat === 'مصمت' || pat.toUpperCase() === 'SOLID';
       doc.entities.push({ type: 'hatch', layer: activeLayer, solid: solid, pattern: solid ? 'SOLID' : 'ANSI31',
-        angle: 45 * Math.PI / 180, scale: 1, fillColor: undefined,
-        loops: [{ poly: true, closed: true, pts: e0.points.map(pt => [pt[0], pt[1]]), bulges: (e0.bulges || []).map(b => b), edges: [] }] });
+        angle: 45 * Math.PI / 180, scale: 1, fillColor: undefined, loops: [loop] });
       pending = [];
       draw();
       break;
@@ -3887,12 +4045,19 @@ window.__setPolar = v => { polarOn = !!v; };
 window.__joinEntities = joinEntities; window.__breakAtPoint = breakAtPoint;
 window.__flatEntity = flatEntity; window.__pointsAlong = pointsAlong;
 window.__getView = () => ({ scale: view.scale, ox: view.ox, oy: view.oy, zoom3d: view3dZoom });
+window.__setView = v => {
+  if (v.cx != null) { view.scale = v.scale || view.scale; view.ox = canvas.width / dpr / 2 - v.cx * view.scale; view.oy = canvas.height / dpr / 2 + (v.cy || 0) * view.scale; }
+  else { view.scale = v.scale || view.scale; if (v.ox != null) view.ox = v.ox; if (v.oy != null) view.oy = v.oy; }
+  draw();
+};
 window.__getSel = () => sel.size;
 window.__fillet = filletLines; window.__trim = trimEntity;
 window.__execCommand = execCommand;
 window.__findSnap = findSnap;
 window.__markIndexDirty = markIndexDirty;
+window.__hatchProbe = hatchPickRegion;
 window.__genBoxFaces = genBoxFaces; window.__genCylFaces = genCylFaces; window.__genConeFaces = genConeFaces;
+window.__rotateEntity = rotateEntity; window.__mirrorEntity = mirrorEntity; window.__scaleEntity = scaleEntity;
 window.__genSphereFaces = genSphereFaces; window.__genTorusFaces = genTorusFaces;
 window.__booleanOp = booleanOp; window.__pickFaceGroupAt = pickFaceGroupAt;
 window.__gl3dPickAt = gl3dPickAt;
