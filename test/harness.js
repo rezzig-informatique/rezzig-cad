@@ -246,6 +246,39 @@ window.addEventListener('load', function(){
     if (Math.abs(cl.x1 - 30008) > 1e-9 || Math.abs(cl.y2 - 30002) > 1e-9) throw new Error('chamfer pts ' + JSON.stringify(cl));
     window.__setTool('select');
   });
+  /* ---- v0.17 tests ---- */
+  t('xline snap projects onto line', function(){
+    doc.entities.push({type:'xline',layer:'0',x:50000,y:50000,dx:1,dy:0});
+    var s = window.__findSnap(50003, 50000.001);
+    if (!s || Math.abs(s[0] - 50003) > 0.01 || Math.abs(s[1] - 50000) > 0.01) throw new Error('snap ' + JSON.stringify(s));
+  });
+  t('id tool reports coordinates', function(){
+    window.__setTool('id');
+    window.__doClick([12.34, 56.78]);
+    var t = document.getElementById('toast').textContent;
+    window.__setTool('select');
+    if (t.indexOf('12.340') < 0 || t.indexOf('56.780') < 0) throw new Error('id toast ' + t);
+  });
+  /* ---- v0.18 tests ---- */
+  t('grip rotate mode rotates entity', function(){
+    doc.entities.push({type:'line',layer:'0',x1:60000,y1:60000,x2:60010,y2:60000});
+    window.__markIndexDirty();
+    var idx = doc.entities.length - 1;
+    window.__setTool('select');
+    window.__doClick([60005, 60000]);
+    var r = canvas.getBoundingClientRect();
+    var v = window.__getView();
+    function w2c(x, y){ return [r.left + x * v.scale + v.ox, r.top + (-y * v.scale + v.oy)]; }
+    var g = w2c(60000, 60000);
+    canvas.dispatchEvent(new MouseEvent('mousedown', {clientX: g[0], clientY: g[1], button: 0, bubbles: true}));
+    if (document.getElementById('toast').textContent.indexOf('اسحب المقبض') < 0) throw new Error('grip not grabbed: ' + document.getElementById('toast').textContent);
+    window.dispatchEvent(new KeyboardEvent('keydown', {key: 'r'}));
+    var m = w2c(60000, 60005);
+    canvas.dispatchEvent(new MouseEvent('mousemove', {clientX: m[0], clientY: m[1], bubbles: true}));
+    canvas.dispatchEvent(new MouseEvent('mouseup', {clientX: m[0], clientY: m[1], bubbles: true}));
+    var e = doc.entities[idx];
+    if (Math.abs(e.x2 - 60000) > 0.1 || Math.abs(e.y2 - 60010) > 0.1) throw new Error('rotate ' + JSON.stringify([e.x2, e.y2]));
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });
