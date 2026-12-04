@@ -1,0 +1,82 @@
+name: build-windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - electron: '22.3.27'   # last version supporting Windows 7/8 (Chromium 108)
+            suffix: win7-x64
+            node: 18
+          - electron: '33.4.11'   # current supported Electron for Windows 10/11
+            suffix: win10-11-x64
+            node: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- build GNU LibreDWG's dwg2dxf converter (GPLv3) from source ---
+      - uses: msys2/setup-msys2@v2
+        with:
+          install: >-
+            base-devel
+            gcc
+            autoconf
+            automake
+            libtool
+            git
+            pcre2-devel
+
+      - name: Build dwg2dxf
+        shell: msys2 {0}
+        run: |
+          git clone --depth 1 https://github.com/LibreDWG/libredwg.git
+          cd libredwg
+          ./autogen.sh
+          ./configure --disable-bindings --disable-trace
+          make -j2 -C src CFLAGS='-g -O0'
+          make -C programs CFLAGS='-g -O0' dwg2dxf
+          mkdir -p ../bin
+          cp programs/dwg2dxf.exe ../bin/
+          ls -la ../bin
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Run tests
+        run: npm test
+        env:
+          CI: true
+
+      - name: Install and build portable exe
+        run: |
+          npm install --no-save electron@${{ matrix.electron }} electron-builder@24
+          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.3.0-${{ matrix.suffix }}.exe
+
+      - name: Checksums
+        shell: bash
+        run: cd dist && sha256sum RezzigCAD-*.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RezzigCAD-${{ matrix.suffix }}
+          path: |
+            dist/*.exe
+            dist/SHA256SUMS-*.txt
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.exe
+            dist/SHA256SUMS-*.txt
