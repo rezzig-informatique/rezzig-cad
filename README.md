@@ -9,7 +9,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - فتح ملفات **DWG** (R13 إلى 2018) عبر محوّل GNU LibreDWG المدمج في نسخة exe.
 - أدوات رسم: خط، متعدد خطوط (مع أقواس)، مستطيل، مضلع منتظم، دائرة، قوس، قطع ناقص، نقطة، نص، **نص متعدد الأسطر (MTEXT)**، جداول، خطوط موجهة (LEADER).
 - تفجير البلوكات والهاشور (EXPLODE)، أنماط أبعاد قابلة للتخصيص (DDIM: ارتفاع النص، حجم السهم، الكسور)، أنماط نص (STYLE: الخط والارتفاع)، مقياس نوع الخط لكل عنصر وللرسم كاملاً.
-- لوحة بلوكات للإدراج السريع، اختصارات لوحة مفاتيح شبيهة بأوتوكاد (L, C, A, M, E, T, H, B, I, X, F3, F7, F8, Ctrl+Z/Y/S/O/P/A).
+- لوحة بلوكات للإدراج السريع مع إعادة تسمية البلوكات وحذفها (يظهر عدد الإدراجات)، اختصارات لوحة مفاتيح شبيهة بأوتوكاد (L, C, A, M, E, T, H, B, I, X, F3, F7, F8, Ctrl+Z/Y/S/O/P/A/C/V).
 - خصائص البلوكات (ATTDEF): تعريف خصائص داخل البلوك، تُطلب قيمها عند الإدراج وتظهر في لوحة الخصائص وتُفكَّك بقيمها عند التفجير/التصدير.
 - تحديد بالنافذة (يسار=احتواء كامل، يمين=تقاطع)، شريط حالة بمفاتيح التقاط/شبكة/متعامد/سماكة.
 - لوحات ورقية متعددة (إضافة/إعادة تسمية/تبديل)، وحدات الرسم (UNITS)، حفظ تلقائي كل 30 ثانية مع استعادة.
@@ -20,6 +20,11 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - أدوات تعديل متقدمة: **كسر (BREAK)** عند نقطة للخط/القوس/الدائرة/متعدد الخطوط، **دمج (JOIN)** للعناصر المتصلة في متعدد خطوط، **إغلاق/فتح متعدد الخطوط (PEDIT)**، **إطالة (LENGTHEN)** بطول كلي، **تقسيم (DIVIDE)** و**قياس (MEASURE)** بنقاط على طول العنصر، **بحث واستبدال (FIND)** في النصوص والخصائص، **تحديد سريع (QSELECT)** حسب النوع والطبقة، **قائمة (LIST)** لعرض بيانات أي عنصر، **استدارة (REVOLVE)** لإنشاء مجسّم 3D من شكل جانبي حول محور.
 - **تتبع قطبي (POLAR)** بزوايا 45 درجة (F10)، **تكبير بنافذة (Z)**، و**تكبير سابق (ZP)** بسجل عروض، عروض 3D جاهزة (علوي/أمامي/جانبي/أيزو: 3DTOP/3DFRONT/3DRIGHT/3DISO).
 - **مط (STRETCH)** للرؤوس داخل نافذة تقاطع، **محاذاة (ALIGN)** بنقطتي مصدر وهدف (تحريك+تدوير+تحجيم).
+- **تصدير التحديد (WBLOCK)**: حدّد عناصر ثم اكتب `WBLOCK` لتصديرها كملف DXF مستقل.
+- استيراد **MLINE** كتقريب (خط مركزي + خطا حدّ بمقياس النمط) قابل للتحرير والتصدير.
+- **تحرير النص بنقرة مزدوجة**: نقرة مزدوجة على أي نص/نص متعدد لفتح تحرير محتواه مباشرة.
+- استيراد **LEADER** كتقريب (خط موجه متعدد النقاط) قابل للتحرير والتصدير.
+- **نسخ ولصق داخل الرسم (Ctrl+C / Ctrl+V)**: نسخ التحديد ولصقه بإزاحة ثابتة مع بقاء الجديد محددًا.
 - استيراد **MULTILEADER** كتقريب (خط موجه + نص) قابل للتحرير والتصدير.
 - **أداء**: فهرس مكاني يُسرّع التحديد والتقاط النقاط على الرسومات الكبيرة، مع إخفاء العناصر خارج نافذة العرض.
 - أدوات تعديل: تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة (مستطيلة/دائرية)، إزاحة، تقويس، قص، تمديد، حذف، مطابقة خصائص، تراجع/إعادة، تنظيف (PURGE).
@@ -52,6 +57,11 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **Polar tracking** (45° steps, F10), **zoom window (Z)** and **zoom previous (ZP)** with view history, 3D view presets (3DTOP/3DFRONT/3DRIGHT/3DISO).
 - **STRETCH** vertices inside a crossing window, **ALIGN** by two source/target point pairs (move+rotate+scale).
 - MULTILEADER entities import as an editable approximation (leader polyline + text).
+- **In-drawing copy/paste (Ctrl+C / Ctrl+V)**: copy the selection and paste it with a fixed offset, keeping the new entities selected.
+- LEADER imports as a polyline approximation and exports as a plain polyline.
+- **WBLOCK**: select entities, then type `WBLOCK` to export them as a standalone DXF file.
+- **Double-click text edit**: double-click any text/mtext entity to edit its contents in place.
+- MLINE imports as an approximation (centerline + two offset lines at the style scale) and is exported as plain polylines.
 - **Performance**: spatial index speeds up picking and snapping on large drawings, plus viewport culling.
 - **Touch support (Android phones/tablets)**: one finger = draw/pick/window-select drag, two fingers = pinch zoom + pan, long-press = finish chain (right-click equivalent), double-tap with the select tool = zoom fit, slide-over layers panel on small screens, larger touch targets.
 - Saves DXF and project JSON. Also runs as a single HTML file, no install needed.
@@ -63,13 +73,13 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - المرفقات الخارجية تُحفظ في ملف المشروع فقط؛ في DXF تُدمج أولاً بزر «دمج». المرفقات لا تُصدَّر إلى DWG.
 - عرض 3D للمعاينة فقط (إيزومتري ثابت) — التحرير يتم في العرض العلوي ثنائي الأبعاد.
 - نصف قطر المحور الثاني للقطع الناقص يُقدَّر من نقطة ثالثة (مسافة عمودية عن المحور الأول).
-- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، ACAD_TABLE، MLINE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
+- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، ACAD_TABLE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
 - Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported.
 - XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
 - MULTILEADER imports as a polyline+text approximation and is not written back as MULTILEADER.
 - The 3D view is an orbitable preview; editing happens in the 2D top view.
 - Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
-- Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, MLINE, LIGHT, paper-space VIEWPORTs; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
+- Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, LIGHT, paper-space VIEWPORTs; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
 
 - المقابض تمدّد وتحرّك فقط (لا تدوير/تحجيم من المقبض نفسه — استخدم أدوات تدوير/تحجيم). PEDIT يدعم الإغلاق/الفتح (بلا تحرير رؤوس أو استدارة Spline). DIVIDE/MEASURE يضعان كيانات نقطة فقط (بلا بلوكات على طول المسار).
 - Grips stretch/move only (no rotate/scale from grips — use the rotate/scale tools). PEDIT supports close/open only (no vertex edit or spline fit). DIVIDE/MEASURE place point entities only (no block-along-path).
