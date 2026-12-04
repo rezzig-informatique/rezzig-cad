@@ -368,6 +368,26 @@ function parseEntity(pairs, i) {
     if (pap) e.paper = true;
     return [e, i, null];
   }
+  if (name === 'MLINE') {
+    /* approximation: centerline + two offset lines at +/- scale/2 */
+    let layer = '0', scale = 1, closed = false, color;
+    const pts = [];
+    let px = null;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) layer = v;
+      else if (c === 62) color = parseInt(v);
+      else if (c === 40) scale = num(v);
+      else if (c === 71) closed = (parseInt(v) & 1) === 1;
+      else if (c === 10) px = num(v);
+      else if (c === 20 && px != null) { pts.push([px, num(v)]); px = null; }
+      i++;
+    }
+    if (pts.length < 2) return [null, i, name];
+    const e = { type: 'mline', layer: layer, points: pts, scale: scale || 1, closed: closed };
+    if (color !== undefined && color !== 256) e.color = color;
+    return [e, i, null];
+  }
   if (name === 'MULTILEADER') {
     /* simplified: leader lines + default text -> converted to polyline+text on import */
     const e = { type: 'mleader', layer: '0', text: '', tp: null, th: null, lines: [] };
@@ -386,6 +406,24 @@ function parseEntity(pairs, i) {
       i++;
     }
     return [e, i, null];
+  }
+  if (name === 'LEADER') {
+    /* approximation: leader polyline only */
+    let layer = '0', color;
+    const pts = [];
+    let px = null;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) layer = v;
+      else if (c === 62) color = parseInt(v);
+      else if (c === 10) px = num(v);
+      else if (c === 20 && px != null) { pts.push([px, num(v)]); px = null; }
+      i++;
+    }
+    if (pts.length < 2) return [null, i, name];
+    const e = { type: 'polyline', layer: layer, points: pts, bulges: pts.map(() => 0), closed: false };
+    if (color !== undefined && color !== 256) e.color = color;
+    return [e, i, 'LEADER(تقريبي)'];
   }
   const r = collect(pairs, i);
   const map = r[0], multi = r[1];
@@ -589,9 +627,33 @@ function parse(text) {
     } else i++;
   }
   if (!doc.layers['0']) doc.layers['0'] = { name: '0', color: 7, visible: true };
-  /* expand multileaders into polyline+text approximations */
+  /* expand multileaders and mlines into polyline approximations */
   const exp = [];
+  const mlineOff = (e, d) => e.points.map((p, j) => {
+    let nx = 0, ny = 0;
+    for (const k of [j - 1, j]) {
+      if (k < 0 || k + 1 >= e.points.length) continue;
+      const dx = e.points[k + 1][0] - e.points[k][0], dy = e.points[k + 1][1] - e.points[k][1];
+      const L = Math.hypot(dx, dy) || 1;
+      nx += -dy / L; ny += dx / L;
+    }
+    const L = Math.hypot(nx, ny) || 1;
+    return [p[0] + nx / L * d, p[1] + ny / L * d];
+  });
   for (const e of doc.entities) {
+    if (e.type === 'mline') {
+      const mk = pts => {
+        const pl = { type: 'polyline', layer: e.layer, points: pts, bulges: pts.map(() => 0), closed: e.closed };
+        if (e.color !== undefined && e.color !== 256) pl.color = e.color;
+        exp.push(pl);
+      };
+      mk(e.points);
+      const d = (e.scale || 1) / 2;
+      mk(mlineOff(e, d));
+      mk(mlineOff(e, -d));
+      doc.skipped['MLINE(تقريبي)'] = (doc.skipped['MLINE(تقريبي)'] || 0) + 1;
+      continue;
+    }
     if (e.type !== 'mleader') { exp.push(e); continue; }
     e.lines.forEach(pts => {
       const all = e.tp ? pts.concat([e.tp]) : pts;
@@ -993,6 +1055,7 @@ let view3dAng = { az: -Math.PI / 4, el: Math.atan(1 / Math.sqrt(2)) };
 let view3dZoom = 1;
 let orbit = null;
 let insertBlock = null;
+let clipboard = [];
 let lastPoint = null;
 let mouse = { sx: 0, sy: 0, wx: 0, wy: 0 };
 let snapPt = null;
@@ -3107,6 +3170,24 @@ function evtPos(ev) {
   const r = canvas.getBoundingClientRect();
   return [ev.clientX - r.left, ev.clientY - r.top];
 }
+canvas.addEventListener('dblclick', ev => {
+  const [sx, sy] = evtPos(ev);
+  const [wx, wy] = s2w(sx, sy);
+  const i = pickAt(wx, wy);
+  if (i < 0) return;
+  const e = doc.entities[i];
+  if (!e) return;
+  if (e.type === 'text' || e.type === 'mtext') {
+    const s = prompt('تحرير النص:', e.str || '');
+    if (s != null) {
+      pushHistory();
+      e.str = s;
+      if (s.indexOf('\n') >= 0) e.mtext = true;
+      markIndexDirty();
+      draw();
+    }
+  }
+});
 canvas.addEventListener('mousedown', ev => {
   const [sx, sy] = evtPos(ev);
   if (view3d && ev.button === 0) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; ev.preventDefault(); return; }
@@ -3322,6 +3403,30 @@ window.addEventListener('keydown', ev => {
   else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'o') { ev.preventDefault(); document.getElementById('btn-open').click(); }
   else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'p') { ev.preventDefault(); openPlotDialog(); }
   else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(doc.entities.map((_, i) => i)); refreshProps(); draw(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'c') {
+    if (sel.size) {
+      clipboard = [...sel].map(i => doc.entities[i]).filter(e => e && !e.paper).map(cloneEntity);
+      toast('نُسخ ' + clipboard.length + ' عنصر (Ctrl+V للصق)');
+    }
+    ev.preventDefault();
+  }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'v') {
+    if (clipboard.length) {
+      pushHistory();
+      const news = [];
+      clipboard.forEach(src => {
+        const e = cloneEntity(src);
+        translateEntity(e, 10, 10);
+        news.push(e);
+      });
+      clipboard = news.map(cloneEntity);
+      sel = new Set();
+      news.forEach(e => { doc.entities.push(e); sel.add(doc.entities.length - 1); });
+      markIndexDirty(); refreshProps(); draw();
+      toast('لُصق ' + news.length + ' عنصر');
+    }
+    ev.preventDefault();
+  }
   else if (ev.key === 'F8') { ev.preventDefault(); toggleOrtho(); }
   else if (ev.key === 'F7') { ev.preventDefault(); toggleGrid(); }
   else if (ev.key === 'F3') { ev.preventDefault(); toggleSnap(); }
@@ -3510,10 +3615,42 @@ function refreshLayers() {
       row.className = 'layer-row';
       const nmEl = document.createElement('span');
       nmEl.className = 'lname';
-      nmEl.textContent = bn;
+      const nIns = doc.entities.filter(e => e.type === 'insert' && e.name === bn).length;
+      nmEl.textContent = bn + (nIns ? ' (' + nIns + ')' : '');
       nmEl.title = 'انقر للإدراج';
       row.appendChild(nmEl);
       row.onclick = () => { insertBlock = bn; setTool('insert'); toast('انقر لإدراج البلوك: ' + bn); };
+      const rn = document.createElement('button');
+      rn.textContent = 'تسمية';
+      rn.title = 'إعادة تسمية البلوك';
+      rn.onclick = ev => {
+        ev.stopPropagation();
+        const nn = prompt('الاسم الجديد للبلوك:', bn);
+        if (!nn || nn === bn) return;
+        if (doc.blocks[nn]) { toast('يوجد بلوك بهذا الاسم'); return; }
+        pushHistory();
+        doc.blocks[nn] = doc.blocks[bn];
+        doc.blocks[nn].name = nn;
+        delete doc.blocks[bn];
+        doc.entities.forEach(e => { if (e.type === 'insert' && e.name === bn) e.name = nn; });
+        if (insertBlock === bn) insertBlock = nn;
+        refreshLayers(); refreshProps(); draw();
+        toast('أُعيدت التسمية إلى: ' + nn);
+      };
+      const dl = document.createElement('button');
+      dl.textContent = 'حذف';
+      dl.title = 'حذف البلوك وإدراجاته';
+      dl.onclick = ev => {
+        ev.stopPropagation();
+        if (!confirm('حذف البلوك "' + bn + '" وكل إدراجاته؟')) return;
+        pushHistory();
+        delete doc.blocks[bn];
+        doc.entities = doc.entities.filter(e => !(e.type === 'insert' && e.name === bn));
+        sel = new Set();
+        if (insertBlock === bn) insertBlock = null;
+        markIndexDirty(); refreshLayers(); refreshProps(); draw();
+      };
+      row.appendChild(rn); row.appendChild(dl);
       layersEl.appendChild(row);
     });
   }
@@ -3873,6 +4010,14 @@ function execCommand(txt) {
       refreshProps(); draw();
       toast('تم تحديد ' + sel.size + ' عنصر');
     }
+    return;
+  }
+  if (low === 'wblock' || raw === 'حفظ بلوك') {
+    if (!sel.size) { toast('حدد عناصر أولاً (WBLOCK)'); return; }
+    const sub = { layers: doc.layers, blocks: doc.blocks, header: doc.header, entities: [...sel].map(i => doc.entities[i]).filter(e => e && !e.paper), paperEntities: [] };
+    if (!sub.entities.length) { toast('لا توجد عناصر قابلة للتصدير'); return; }
+    download('block-export.dxf', DXF.write(sub), 'application/dxf');
+    toast('تم تصدير ' + sub.entities.length + ' عنصر إلى block-export.dxf');
     return;
   }
   if (low === 'zp' || raw === 'سابق') { zoomPrev(); return; }
@@ -4318,6 +4463,7 @@ window.__flatEntity = flatEntity; window.__pointsAlong = pointsAlong;
 window.__getView = () => ({ scale: view.scale, ox: view.ox, oy: view.oy, zoom3d: view3dZoom });
 window.__getSel = () => sel.size;
 window.__fillet = filletLines; window.__trim = trimEntity;
+window.__execCommand = execCommand;
 markToggle('btn-grid', true);
 markToggle('btn-snap', true);
 refreshLayoutTabs();
