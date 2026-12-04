@@ -232,6 +232,20 @@ window.addEventListener('load', function(){
     var ins = doc.entities.slice(n0).filter(function(e){ return e.type === 'insert' && e.name === 'كرسي'; });
     if (ins.length !== 3) throw new Error('divide blocks ' + ins.length);
   });
+  /* ---- v0.16 tests ---- */
+  t('chamfer cuts corner', function(){
+    doc.entities.push({type:'line',layer:'0',x1:30000,y1:30000,x2:30010,y2:30000});
+    doc.entities.push({type:'line',layer:'0',x1:30010,y1:30000,x2:30010,y2:30010});
+    window.__setTool('chamfer');
+    var n0 = doc.entities.length;
+    window.__execCommand('D=2');
+    window.__doClick([30005, 30000]); window.__doClick([30010, 30005]);
+    var e1 = doc.entities[n0 - 2], e2 = doc.entities[n0 - 1], cl = doc.entities[n0];
+    if (!cl || cl.type !== 'line') throw new Error('no chamfer line');
+    if (Math.abs(e1.x2 - 30008) > 1e-9 || Math.abs(e2.y1 - 30002) > 1e-9) throw new Error('trim ' + JSON.stringify([e1.x2, e2.y1]));
+    if (Math.abs(cl.x1 - 30008) > 1e-9 || Math.abs(cl.y2 - 30002) > 1e-9) throw new Error('chamfer pts ' + JSON.stringify(cl));
+    window.__setTool('select');
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });
