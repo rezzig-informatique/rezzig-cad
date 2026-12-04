@@ -548,6 +548,7 @@ function drawIso() {
 
 /* ---------- WebGL shaded 3D view (falls back to drawIso when WebGL is missing) ---------- */
 let gl3d = null, gl3dCanvas = null, gl3dMesh = null, gl3dDirty = true, gl3dFailed = false;
+let gl3dEnts = null, gl3dKeyMap = null, gl3dDocIdxOf = null, gl3dMats = null;
 let gl3dTarget = [0, 0, 0], gl3dBaseDist = 100, pan3d = null;
 function render3d() {
   if (!gl3dFailed && !gl3dCanvas) {
@@ -566,9 +567,24 @@ function render3d() {
   }
   if (gl3dDirty || !gl3dMesh) {
     const flat = DXF.flatten(doc);
-    const ents = (flat.entities || []).filter(isVisible);
-    gl3dMesh = WebGL3D.buildMesh(ents,
-      e => DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#cfd6e4',
+    gl3dEnts = (flat.entities || []).filter(isVisible);
+    gl3dKeyMap = {};
+    doc.entities.forEach((e, i) => {
+      if ((e.type === 'face' || e.type === 'solid') && e.pts && e.pts[0]) {
+        gl3dKeyMap[[Math.round(e.pts[0][0] * 1e3), Math.round(e.pts[0][1] * 1e3), Math.round((e.pts[0][2] || 0) * 1e3)].join(',')] = i;
+      }
+    });
+    gl3dDocIdxOf = e => {
+      if (!e || (e.type !== 'face' && e.type !== 'solid') || !e.pts || !e.pts[0]) return -1;
+      const k = [Math.round(e.pts[0][0] * 1e3), Math.round(e.pts[0][1] * 1e3), Math.round((e.pts[0][2] || 0) * 1e3)].join(',');
+      return gl3dKeyMap[k] != null ? gl3dKeyMap[k] : -1;
+    };
+    gl3dMesh = WebGL3D.buildMesh(gl3dEnts,
+      e => {
+        const di = gl3dDocIdxOf(e);
+        if (di >= 0 && sel.has(di)) return '#ffdd44';
+        return DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#cfd6e4';
+      },
       flatPolyline, arcPoints, ellipsePts);
     const bb = WebGL3D.meshBBox(gl3dMesh);
     if (bb) { gl3dTarget = bb.ctr.slice(); gl3dBaseDist = bb.size * 1.6; }
@@ -576,8 +592,32 @@ function render3d() {
     gl3dDirty = false;
   }
   const dist = gl3dBaseDist / Math.max(0.1, view3dZoom);
-  const mats = WebGL3D.viewMats(view3dAng.az, view3dAng.el, dist, gl3dTarget, w / h);
-  gl3d.render(mats, w, h);
+  gl3dMats = WebGL3D.viewMats(view3dAng.az, view3dAng.el, dist, gl3dTarget, w / h);
+  gl3d.render(gl3dMats, w, h);
+}
+
+/* pick a solid in the 3D view: select its connected face group */
+function gl3dPickAt(sx, sy) {
+  if (!gl3d || !gl3dMesh || !gl3dMats) return;
+  const w = canvas.width, h = canvas.height;
+  const flatIdx = gl3d.pick(gl3dMats, w, h, Math.round(sx * dpr), Math.round(sy * dpr));
+  if (flatIdx < 0 || !gl3dEnts || !gl3dEnts[flatIdx]) {
+    if (sel.size) { sel.clear(); refreshProps(); gl3dDirty = true; render3d(); }
+    return;
+  }
+  const di = gl3dDocIdxOf ? gl3dDocIdxOf(gl3dEnts[flatIdx]) : -1;
+  if (di < 0) { toast('لا يمكن تحديد هذا العنصر في العرض 3D'); return; }
+  const faceIdx = [];
+  doc.entities.forEach((e, i) => { if ((e.type === 'face' || e.type === 'solid') && isVisible(e)) faceIdx.push(i); });
+  const groups = faceGroups(faceIdx);
+  let g = null;
+  for (const gg of groups) if (gg.indexOf(di) >= 0) { g = gg; break; }
+  sel.clear();
+  (g || [di]).forEach(i => sel.add(i));
+  refreshProps();
+  gl3dDirty = true;
+  render3d();
+  toast('حدّدت مجسّماً (' + (g ? g.length : 1) + ' وجه) — Del للحذف، أو انقر مكاناً فارغاً لإلغاء التحديد');
 }
 
 function draw() {
@@ -1160,6 +1200,14 @@ const HINTS = {
   zoomwin: 'تكبير بنافذة: انقر ركنين لتحديد منطقة التكبير',
   list: 'قائمة: انقر عنصراً لعرض بياناته في سجل الأوامر',
   revolve: 'استدارة: انقر متعدد خطوط (الشكل الجانبي) ثم نقطتي المحور',
+  box: 'صندوق: انقر ركني القاعدة ثم أدخل الارتفاع',
+  union: 'اتحاد: انقر وجهاً من كل مجسّم لدمجهما',
+  subtract: 'طرح: انقر وجهاً من المجسّم الأساس ثم وجهاً من المجسّم المطروح',
+  intersect: 'تقاطع: انقر وجهاً من كل مجسّم',
+  cylinder: 'أسطوانة: انقر المركز ثم نقطة نصف القطر ثم أدخل الارتفاع',
+  sphere: 'كرة: انقر المركز ثم نقطة نصف القطر',
+  cone: 'مخروط: انقر مركز القاعدة ثم نقطة نصف القطر ثم أدخل الارتفاع',
+  torus: 'طارة: انقر المركز ثم نقطة نصف القطر الأكبر ثم أدخل نصف قطر الأنبوب',
   stretch: 'مط: انقر ركني نافذة حول الرؤوس المراد مطها، ثم نقطة الأساس والهدف',
   align: 'محاذاة: انقر نقطة مصدر 1، هدف 1، مصدر 2، هدف 2 (تحريك+تدوير+تحجيم)',
   peditclose: 'تحرير متعدد الخطوط: انقر متعدد خطوط لإغلاقه/فتحه/إضافة رأس/حذف رأس',
@@ -1566,6 +1614,132 @@ function addEntity(e) {
   doc.entities.push(e);
   draw();
 }
+/* ---------- 3D solid mesh generators (pure: return face arrays) ---------- */
+function genBoxFaces(x0, y0, x1, y1, h, lay) {
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const faces = [];
+  for (let j = 0; j < 4; j++) {
+    const q1 = corners[j], q2 = corners[(j + 1) % 4];
+    faces.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], h], [q1[0], q1[1], h]] });
+    faces.push({ type: 'face', layer: lay, pts: [[cx, cy, h], [q1[0], q1[1], h], [q2[0], q2[1], h]] });
+    faces.push({ type: 'face', layer: lay, pts: [[cx, cy, 0], [q2[0], q2[1], 0], [q1[0], q1[1], 0]] });
+  }
+  return faces;
+}
+function genCylFaces(cx, cy, r, h, lay, n) {
+  n = n || 24;
+  const faces = [];
+  for (let j = 0; j < n; j++) {
+    const a1 = j / n * Math.PI * 2, a2 = (j + 1) / n * Math.PI * 2;
+    const q1 = [cx + r * Math.cos(a1), cy + r * Math.sin(a1)];
+    const q2 = [cx + r * Math.cos(a2), cy + r * Math.sin(a2)];
+    faces.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], h], [q1[0], q1[1], h]] });
+    faces.push({ type: 'face', layer: lay, pts: [[cx, cy, h], [q1[0], q1[1], h], [q2[0], q2[1], h]] });
+    faces.push({ type: 'face', layer: lay, pts: [[cx, cy, 0], [q2[0], q2[1], 0], [q1[0], q1[1], 0]] });
+  }
+  return faces;
+}
+function genConeFaces(cx, cy, r, h, lay, n) {
+  n = n || 24;
+  const faces = [];
+  for (let j = 0; j < n; j++) {
+    const a1 = j / n * Math.PI * 2, a2 = (j + 1) / n * Math.PI * 2;
+    const q1 = [cx + r * Math.cos(a1), cy + r * Math.sin(a1)];
+    const q2 = [cx + r * Math.cos(a2), cy + r * Math.sin(a2)];
+    faces.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [cx, cy, h]] });
+    faces.push({ type: 'face', layer: lay, pts: [[cx, cy, 0], [q2[0], q2[1], 0], [q1[0], q1[1], 0]] });
+  }
+  return faces;
+}
+function genSphereFaces(cx, cy, cz, r, lay, nu, nv) {
+  nu = nu || 24; nv = nv || 12;
+  const faces = [];
+  const P = (u, v) => [cx + r * Math.sin(v) * Math.cos(u), cy + r * Math.sin(v) * Math.sin(u), cz + r * Math.cos(v)];
+  for (let j = 0; j < nv; j++) {
+    const v1 = j / nv * Math.PI, v2 = (j + 1) / nv * Math.PI;
+    for (let i = 0; i < nu; i++) {
+      const u1 = i / nu * Math.PI * 2, u2 = (i + 1) / nu * Math.PI * 2;
+      if (j === 0) faces.push({ type: 'face', layer: lay, pts: [P(0, 0), P(u1, v2), P(u2, v2)] });
+      else if (j === nv - 1) faces.push({ type: 'face', layer: lay, pts: [P(0, Math.PI), P(u2, v1), P(u1, v1)] });
+      else faces.push({ type: 'face', layer: lay, pts: [P(u1, v1), P(u1, v2), P(u2, v2), P(u2, v1)] });
+    }
+  }
+  return faces;
+}
+function genTorusFaces(cx, cy, R, r, lay, nu, nv) {
+  nu = nu || 24; nv = nv || 16;
+  const faces = [];
+  const P = (u, v) => [cx + (R + r * Math.cos(v)) * Math.cos(u), cy + (R + r * Math.cos(v)) * Math.sin(u), r * Math.sin(v)];
+  for (let i = 0; i < nu; i++) {
+    const u1 = i / nu * Math.PI * 2, u2 = (i + 1) / nu * Math.PI * 2;
+    for (let j = 0; j < nv; j++) {
+      const v1 = j / nv * Math.PI * 2, v2 = (j + 1) / nv * Math.PI * 2;
+      faces.push({ type: 'face', layer: lay, pts: [P(u1, v1), P(u2, v1), P(u2, v2), P(u1, v2)] });
+    }
+  }
+  return faces;
+}
+
+/* ---------- 3D boolean ops on face-mesh solids ---------- */
+function faceGroups(indices) {
+  const key = p => [Math.round(p[0] * 1e3) / 1e3, Math.round(p[1] * 1e3) / 1e3, Math.round((p[2] || 0) * 1e3) / 1e3].join(',');
+  const vmap = {};
+  indices.forEach(i => {
+    (doc.entities[i].pts || []).forEach(p => { const k = key(p); (vmap[k] = vmap[k] || []).push(i); });
+  });
+  const seen = {}, groups = [];
+  indices.forEach(i => {
+    if (seen[i]) return;
+    const g = [], stack = [i];
+    seen[i] = 1;
+    while (stack.length) {
+      const j = stack.pop();
+      g.push(j);
+      (doc.entities[j].pts || []).forEach(p => {
+        (vmap[key(p)] || []).forEach(q => { if (!seen[q]) { seen[q] = 1; stack.push(q); } });
+      });
+    }
+    groups.push(g);
+  });
+  return groups;
+}
+function pickFaceGroupAt(wx, wy) {
+  const tol = 9 / view.scale;
+  let best = -1, bd = 1e18;
+  for (const i of indexQuery(wx, wy, tol * 4)) {
+    const e = doc.entities[i];
+    if (!e || (e.type !== 'face' && e.type !== 'solid') || !isVisible(e)) continue;
+    const pts = e.pts;
+    let inside = false;
+    for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) {
+      if ((pts[a][1] > wy) !== (pts[b][1] > wy) && wx < (pts[b][0] - pts[a][0]) * (wy - pts[a][1]) / (pts[b][1] - pts[a][1]) + pts[a][0]) inside = !inside;
+    }
+    if (inside) { best = i; bd = -1; break; }
+    let m = 1e18;
+    for (let j = 0; j < pts.length; j++) m = Math.min(m, distToSeg(wx, wy, pts[j][0], pts[j][1], pts[(j + 1) % pts.length][0], pts[(j + 1) % pts.length][1]));
+    if (m < bd) { bd = m; best = i; }
+  }
+  if (best < 0 || bd > tol * 4) return null;
+  const faceIdx = [];
+  doc.entities.forEach((e, i) => { if ((e.type === 'face' || e.type === 'solid') && isVisible(e)) faceIdx.push(i); });
+  const groups = faceGroups(faceIdx);
+  for (const g of groups) if (g.indexOf(best) >= 0) return g;
+  return [best];
+}
+function booleanOp(tool, g1, g2) {
+  const f1 = g1.map(i => doc.entities[i]), f2 = g2.map(i => doc.entities[i]);
+  const op = tool === 'union' ? 'union' : tool === 'subtract' ? 'subtract' : 'intersect';
+  const res = CSG.csgOp(f1, f2, op);
+  if (!res.length) { toast('النتيجة فارغة — المجسّمان لا يتقاطعان'); return false; }
+  pushHistory();
+  const rm = {};
+  g1.concat(g2).forEach(i => { rm[i] = 1; });
+  doc.entities = doc.entities.filter((_, i) => !rm[i]).concat(res.map(f => ({ type: 'face', layer: f.layer || activeLayer, pts: f.pts })));
+  markIndexDirty();
+  return true;
+}
+
 function doClick(p) {
   switch (tool) {
     case 'select': {
@@ -1975,6 +2149,17 @@ function doClick(p) {
       } else toast('التفجير يعمل على البلوكات والهاشور');
       break;
     }
+    case 'union': case 'subtract': case 'intersect': {
+      const g = pickFaceGroupAt(p[0], p[1]);
+      if (!g) { toast('انقر وجهاً من مجسّم'); break; }
+      pending.push(g);
+      if (pending.length === 1) { toast(tool === 'subtract' ? 'انقر وجهاً من المجسّم المطروح' : 'انقر وجهاً من المجسّم الثاني'); break; }
+      if (booleanOp(tool, pending[0], pending[1])) toast('تمت العملية — بدّل إلى عرض 3D');
+      pending = [];
+      setTool('select');
+      draw();
+      break;
+    }
     case 'box': case 'cylinder': {
       pending.push(p);
       if (pending.length >= 2) {
@@ -1986,27 +2171,58 @@ function doClick(p) {
         if (tool === 'box') {
           const x0 = Math.min(c[0], q[0]), x1 = Math.max(c[0], q[0]);
           const y0 = Math.min(c[1], q[1]), y1 = Math.max(c[1], q[1]);
-          const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-          for (let j = 0; j < 4; j++) {
-            const q1 = corners[j], q2 = corners[(j + 1) % 4];
-            doc.entities.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], hv], [q1[0], q1[1], hv]] });
-          }
-          for (let j = 0; j < 4; j++) {
-            const q1 = corners[j], q2 = corners[(j + 1) % 4];
-            doc.entities.push({ type: 'face', layer: lay, pts: [[(x0 + x1) / 2, (y0 + y1) / 2, hv], [q1[0], q1[1], hv], [q2[0], q2[1], hv]] });
-          }
+          genBoxFaces(x0, y0, x1, y1, hv, lay).forEach(f => doc.entities.push(f));
         } else {
           const r = Math.hypot(q[0] - c[0], q[1] - c[1]);
-          const n = 24;
-          for (let j = 0; j < n; j++) {
-            const a1 = j / n * Math.PI * 2, a2 = (j + 1) / n * Math.PI * 2;
-            const q1 = [c[0] + r * Math.cos(a1), c[1] + r * Math.sin(a1)];
-            const q2 = [c[0] + r * Math.cos(a2), c[1] + r * Math.sin(a2)];
-            doc.entities.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], hv], [q1[0], q1[1], hv]] });
-            doc.entities.push({ type: 'face', layer: lay, pts: [[c[0], c[1], hv], [q1[0], q1[1], hv], [q2[0], q2[1], hv]] });
-          }
+          if (r > 0) genCylFaces(c[0], c[1], r, hv, lay).forEach(f => doc.entities.push(f));
         }
         toast('أُنشئ المجسّم — بدّل إلى عرض 3D');
+        pending = [];
+        setTool('select');
+        draw();
+      }
+      break;
+    }
+    case 'sphere': {
+      pending.push(p);
+      if (pending.length >= 2) {
+        pushHistory();
+        const c = pending[0], q = pending[1];
+        const r = Math.hypot(q[0] - c[0], q[1] - c[1]);
+        if (r > 0) genSphereFaces(c[0], c[1], r, r, activeLayer).forEach(f => doc.entities.push(f));
+        toast('أُنشئت الكرة — بدّل إلى عرض 3D');
+        pending = [];
+        setTool('select');
+        draw();
+      }
+      break;
+    }
+    case 'cone': {
+      pending.push(p);
+      if (pending.length >= 2) {
+        const hv = parseFloat(prompt('الارتفاع:', '30'));
+        if (!(hv > 0)) { pending = []; break; }
+        pushHistory();
+        const c = pending[0], q = pending[1];
+        const r = Math.hypot(q[0] - c[0], q[1] - c[1]);
+        if (r > 0) genConeFaces(c[0], c[1], r, hv, activeLayer).forEach(f => doc.entities.push(f));
+        toast('أُنشئ المخروط — بدّل إلى عرض 3D');
+        pending = [];
+        setTool('select');
+        draw();
+      }
+      break;
+    }
+    case 'torus': {
+      pending.push(p);
+      if (pending.length >= 2) {
+        const rv = parseFloat(prompt('نصف قطر الأنبوب:', '5'));
+        if (!(rv > 0)) { pending = []; break; }
+        pushHistory();
+        const c = pending[0], q = pending[1];
+        const R = Math.hypot(q[0] - c[0], q[1] - c[1]);
+        if (R > 0) genTorusFaces(c[0], c[1], R, rv, activeLayer).forEach(f => doc.entities.push(f));
+        toast('أُنشئت الطارة — بدّل إلى عرض 3D');
         pending = [];
         setTool('select');
         draw();
@@ -2335,7 +2551,7 @@ canvas.addEventListener('dblclick', ev => {
 canvas.addEventListener('mousedown', ev => {
   const [sx, sy] = evtPos(ev);
   if (view3d && ev.button === 0 && ev.shiftKey) { pan3d = { sx: sx, sy: sy, tx: gl3dTarget.slice() }; ev.preventDefault(); return; }
-  if (view3d && (ev.button === 0 || ev.button === 1)) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; ev.preventDefault(); return; }
+  if (view3d && (ev.button === 0 || ev.button === 1)) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el, button: ev.button }; ev.preventDefault(); return; }
   if (ev.button === 1 || tool === 'pan' || (ev.button === 0 && ev.altKey)) {
     drag = { sx: sx, sy: sy, ox: view.ox, oy: view.oy };
     ev.preventDefault();
@@ -2351,6 +2567,7 @@ canvas.addEventListener('mousedown', ev => {
   onClick(wx, wy);
 });
 canvas.addEventListener('mousemove', ev => {
+  window.__lastMX = evtPos(ev)[0]; window.__lastMY = evtPos(ev)[1];
   const [sx, sy] = evtPos(ev);
   mouse.sx = sx; mouse.sy = sy;
   const [wx, wy] = s2w(sx, sy);
@@ -2426,6 +2643,9 @@ function finishSelBox() {
   }
 }
 window.addEventListener('mouseup', () => {
+  if (view3d && orbit && orbit.button === 0 && gl3d && gl3dMats && window.__lastMX != null) {
+    if (Math.abs(window.__lastMX - orbit.sx) + Math.abs(window.__lastMY - orbit.sy) < 4) gl3dPickAt(orbit.sx, orbit.sy);
+  }
   drag = null; orbit = null; pan3d = null;
   if (gripDrag) { gripDrag = null; refreshProps(); }
   finishSelBox();
@@ -3047,6 +3267,14 @@ function cmdLog(s) {
 const COMMANDS = {
   'join': 'join', 'j': 'join', 'دمج': 'join',
   'revolve': 'revolve', 'rev': 'revolve', 'استدارة': 'revolve',
+  'box': 'box', 'صندوق': 'box',
+  'union': 'union', 'اتحاد': 'union',
+  'subtract': 'subtract', 'طرح': 'subtract',
+  'intersect': 'intersect', 'تقاطع': 'intersect',
+  'cylinder': 'cylinder', 'أسطوانة': 'cylinder',
+  'sphere': 'sphere', 'كرة': 'sphere',
+  'cone': 'cone', 'مخروط': 'cone',
+  'torus': 'torus', 'طارة': 'torus',
   'stretch': 'stretch', 's': 'stretch', 'مط': 'stretch',
   'align': 'align', 'al': 'align', 'محاذاة': 'align',
   'zoomwin': 'zoomwin', 'zw': 'zoomwin', 'زووم': 'zoomwin',
@@ -3296,6 +3524,7 @@ const PROP_FIELDS = {
 };
 const TYPE_NAMES = { line: 'خط', circle: 'دائرة', arc: 'قوس', ellipse: 'قطع ناقص', polyline: 'خط متعدد', text: 'نص', point: 'نقطة', solid: 'مصمت', face: 'وجه 3D', insert: 'بلوك', hatch: 'هاشور', xline: 'خط إنشاء', ray: 'شعاع', viewport: 'إطار عرض' };
 function refreshProps() {
+  if (view3d) gl3dDirty = true;
   if (!propsEl) return;
   propsEl.innerHTML = '';
   if (sel.size !== 1) {
@@ -3663,6 +3892,18 @@ window.__fillet = filletLines; window.__trim = trimEntity;
 window.__execCommand = execCommand;
 window.__findSnap = findSnap;
 window.__markIndexDirty = markIndexDirty;
+window.__genBoxFaces = genBoxFaces; window.__genCylFaces = genCylFaces; window.__genConeFaces = genConeFaces;
+window.__genSphereFaces = genSphereFaces; window.__genTorusFaces = genTorusFaces;
+window.__booleanOp = booleanOp; window.__pickFaceGroupAt = pickFaceGroupAt;
+window.__gl3dPickAt = gl3dPickAt;
+window.__gl3dProject = p => {
+  if (!gl3dMats) return null;
+  const m = gl3dMats.proj, v = gl3dMats.view;
+  const mul = (M, x) => [M[0]*x[0]+M[4]*x[1]+M[8]*x[2]+M[12], M[1]*x[0]+M[5]*x[1]+M[9]*x[2]+M[13], M[2]*x[0]+M[6]*x[1]+M[10]*x[2]+M[14], M[3]*x[0]+M[7]*x[1]+M[11]*x[2]+M[15]];
+  const vv = mul(v, p), cc = mul(m, vv);
+  if (!cc[3]) return null;
+  return [(cc[0] / cc[3] + 1) / 2 * (canvas.width / dpr), (1 - cc[1] / cc[3]) / 2 * (canvas.height / dpr)];
+};
 markToggle('btn-grid', true);
 markToggle('btn-snap', true);
 refreshLayoutTabs();

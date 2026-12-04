@@ -140,6 +140,12 @@
     <button data-tool="table" title="جدول">جدول</button>
     <button data-tool="box" title="صندوق 3D">صندوق</button>
     <button data-tool="cylinder" title="أسطوانة 3D">أسطوانة</button>
+    <button data-tool="sphere" title="كرة 3D">كرة</button>
+    <button data-tool="cone" title="مخروط 3D">مخروط</button>
+    <button data-tool="torus" title="طارة 3D">طارة</button>
+    <button data-tool="union" title="اتحاد مجسّمين">اتحاد</button>
+    <button data-tool="subtract" title="طرح مجسّم من آخر">طرح</button>
+    <button data-tool="intersect" title="تقاطع مجسّمين">تقاطع</button>
     <button data-tool="explode" title="تفجير بلوك/هاشور">تفجير</button>
     <button data-tool="attdef" title="تعريف خاصية بلوك (ATTDEF)">خاصية</button>
     <span class="sep"></span>
@@ -200,6 +206,7 @@
 <input type="file" id="file-input" accept=".dxf,.json,.txt" style="display:none">
 <input type="file" id="xref-input" accept=".dxf,.json" style="display:none">
 <script src="dxf.js"></script>
+<script src="csg.js"></script>
 <script src="webgl3d.js"></script>
 <script src="app.js"></script>
 <div id="plot-dialog" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50">
