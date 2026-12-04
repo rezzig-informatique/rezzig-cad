@@ -30,7 +30,7 @@ let dynOn = true;
 let polarOn = true;
 let gripDrag = null; // {e, grip}
 let lengthenLen = null, divN = null, measD = null;
-let revSrc = null;
+let revSrc = null, stretchSel = null;
 let ortho = false, gridOn = true, snapOn = true, lwtOn = true;
 let undoStack = [];
 let redoStack = [];
@@ -1094,6 +1094,8 @@ const HINTS = {
   zoomwin: 'تكبير بنافذة: انقر ركنين لتحديد منطقة التكبير',
   list: 'قائمة: انقر عنصراً لعرض بياناته في سجل الأوامر',
   revolve: 'استدارة: انقر متعدد خطوط (الشكل الجانبي) ثم نقطتي المحور',
+  stretch: 'مط: انقر ركني نافذة حول الرؤوس المراد مطها، ثم نقطة الأساس والهدف',
+  align: 'محاذاة: انقر نقطة مصدر 1، هدف 1، مصدر 2، هدف 2 (تحريك+تدوير+تحجيم)',
   peditclose: 'تحرير متعدد الخطوط: انقر متعدد خطوط لإغلاقه أو فتحه',
   breakat: 'كسر: انقر على خط أو قوس أو دائرة أو متعدد خطوط لكسره عند النقطة',
   lengthen: 'إطالة: أدخل الطول الكلي الجديد ثم انقر قرب الطرف المراد تعديله',
@@ -1434,7 +1436,7 @@ function arraySelected(rows, cols, dx, dy, polar, count, ang) {
 function setTool(t) {
   if (t !== 'matchprop') mpSrc = null;
   tool = t; pending = [];
-  lengthenLen = null; divN = null; measD = null; gripDrag = null; revSrc = null;
+  lengthenLen = null; divN = null; measD = null; gripDrag = null; revSrc = null; stretchSel = null;
   document.querySelectorAll('#toolbar button[data-tool]').forEach(b => {
     b.classList.toggle('active', b.dataset.tool === t);
   });
@@ -1544,6 +1546,67 @@ function doClick(p) {
         if (d0 < d1) e.a0 = e.a1 - ns; else e.a1 = e.a0 + ns;
         draw();
       } else toast('الإطالة تدعم الخطوط والأقواس');
+      break;
+    }
+    case 'stretch': {
+      if (!stretchSel) {
+        pending.push(p);
+        if (pending.length >= 2) {
+          const a = pending[0], b = pending[1];
+          const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]);
+          const y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+          stretchSel = [];
+          doc.entities.forEach((e, i) => {
+            if (!isVisible(e)) return;
+            const bb = bboxOf([e]);
+            if (!bb || bb[2] < x0 || bb[0] > x1 || bb[3] < y0 || bb[1] > y1) return;
+            const gs = gripsOf(e);
+            const moved = [];
+            gs.forEach((g, gi) => {
+              if (e.type === 'line' && gi === 2) return; /* midpoint grip: would double-move */
+              if (g.x >= x0 && g.x <= x1 && g.y >= y0 && g.y <= y1) moved.push(gi);
+            });
+            if (moved.length) stretchSel.push({ e: e, gs: gs, idx: moved });
+          });
+          pending = [];
+          if (!stretchSel.length) { toast('لا توجد رؤوس داخل النافذة'); setTool('select'); }
+          else toast('انقر نقطة الأساس ثم نقطة الهدف');
+        }
+        break;
+      }
+      pending.push(p);
+      if (pending.length >= 2) {
+        const dx = pending[1][0] - pending[0][0], dy = pending[1][1] - pending[0][1];
+        pushHistory();
+        stretchSel.forEach(s => {
+          s.idx.forEach(gi => { const g = s.gs[gi]; g.set(g.x + dx, g.y + dy); });
+        });
+        markIndexDirty();
+        stretchSel = null; pending = [];
+        setTool('select'); draw();
+      }
+      break;
+    }
+    case 'align': {
+      if (!sel.size) { toast('حدد عناصر أولاً بأداة التحديد'); setTool('select'); break; }
+      pending.push(p);
+      if (pending.length >= 4) {
+        const s1 = pending[0], d1 = pending[1], s2 = pending[2], d2 = pending[3];
+        const a0 = Math.atan2(s2[1] - s1[1], s2[0] - s1[0]);
+        const a1 = Math.atan2(d2[1] - d1[1], d2[0] - d1[0]);
+        const L0 = Math.hypot(s2[0] - s1[0], s2[1] - s1[1]) || 1e-9;
+        const L1 = Math.hypot(d2[0] - d1[0], d2[1] - d1[1]) || 1e-9;
+        pushHistory();
+        sel.forEach(i => {
+          const e = doc.entities[i];
+          scaleEntity(e, s1[0], s1[1], L1 / L0);
+          rotateEntity(e, s1[0], s1[1], a1 - a0);
+          translateEntity(e, d1[0] - s1[0], d1[1] - s1[1]);
+        });
+        markIndexDirty();
+        pending = [];
+        setTool('select'); draw();
+      }
       break;
     }
     case 'zoomwin': {
@@ -2693,6 +2756,8 @@ function cmdLog(s) {
 const COMMANDS = {
   'join': 'join', 'j': 'join', 'دمج': 'join',
   'revolve': 'revolve', 'rev': 'revolve', 'استدارة': 'revolve',
+  'stretch': 'stretch', 's': 'stretch', 'مط': 'stretch',
+  'align': 'align', 'al': 'align', 'محاذاة': 'align',
   'zoomwin': 'zoomwin', 'zw': 'zoomwin', 'زووم': 'zoomwin',
   'list': 'list', 'li': 'list', 'قائمة': 'list',
   'break': 'breakat', 'br': 'breakat', 'كسر': 'breakat',
@@ -2841,6 +2906,10 @@ function execCommand(txt) {
     return;
   }
   if (low === 'zp' || raw === 'سابق') { zoomPrev(); return; }
+  if (low === '3dtop') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: 0, el: 1.45 }; drawIso(); return; }
+  if (low === '3dfront') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: 0, el: 0 }; drawIso(); return; }
+  if (low === '3dright') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: Math.PI / 2, el: 0 }; drawIso(); return; }
+  if (low === '3diso') { view3d = true; markToggle('btn-3d', true); view3dAng = { az: -Math.PI / 4, el: Math.atan(1 / Math.sqrt(2)) }; drawIso(); return; }
   if (COMMANDS[low]) { setTool(COMMANDS[low]); return; }
   if (low === 'undo' || low === 'u' || raw === 'تراجع') { undo(); return; }
   if (low === 'redo' || raw === 'إعادة') { redo(); return; }
@@ -3271,6 +3340,7 @@ window.RezzigCAD = { loadText: loadText, fit: fit, getDoc: () => doc, saveText: 
 window.__mirror = mirrorEntity; window.__scale = scaleEntity; window.__offset = offsetEntity; window.__dimCreate = dimCreate; window.__dimRadius = dimRadius;
 window.__touch = { start: tStart, move: tMove, end: tEnd };
 window.__gripsOf = gripsOf; window.__pickGrip = pickGrip;
+window.__doClick = doClick; window.__setTool = setTool;
 window.__revolveEntity = revolveEntity; window.__applyPolarFrom = applyPolarFrom;
 window.__setPolar = v => { polarOn = !!v; };
 window.__joinEntities = joinEntities; window.__breakAtPoint = breakAtPoint;

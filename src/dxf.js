@@ -167,6 +167,25 @@ function parseEntity(pairs, i) {
     if (pap) e.paper = true;
     return [e, i, null];
   }
+  if (name === 'MULTILEADER') {
+    /* simplified: leader lines + default text -> converted to polyline+text on import */
+    const e = { type: 'mleader', layer: '0', text: '', tp: null, th: null, lines: [] };
+    let cur = null, px = null, inCtx = false, sawTp = false;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) e.layer = v;
+      else if (c === 62) e.color = parseInt(v);
+      else if (c === 300) inCtx = true;
+      else if (c === 304 && inCtx && !e.text) e.text = v;
+      else if (c === 140 && inCtx && e.th == null) e.th = num(v);
+      else if (c === 305) { cur = []; e.lines.push(cur); }
+      else if (c === 306) cur = null;
+      else if (c === 10) { if (cur) px = num(v); else if (inCtx && !sawTp) { e._tx = num(v); sawTp = true; } }
+      else if (c === 20) { if (cur && px != null) { cur.push([px, num(v)]); px = null; } else if (inCtx && sawTp && !e.tp) e.tp = [e._tx || 0, num(v)]; }
+      i++;
+    }
+    return [e, i, null];
+  }
   const r = collect(pairs, i);
   const map = r[0], multi = r[1];
   i = r[2];
@@ -369,6 +388,26 @@ function parse(text) {
     } else i++;
   }
   if (!doc.layers['0']) doc.layers['0'] = { name: '0', color: 7, visible: true };
+  /* expand multileaders into polyline+text approximations */
+  const exp = [];
+  for (const e of doc.entities) {
+    if (e.type !== 'mleader') { exp.push(e); continue; }
+    e.lines.forEach(pts => {
+      const all = e.tp ? pts.concat([e.tp]) : pts;
+      if (all.length >= 2) {
+        const pl = { type: 'polyline', layer: e.layer, points: all, bulges: all.map(() => 0), closed: false };
+        if (e.color !== undefined && e.color !== 256) pl.color = e.color;
+        exp.push(pl);
+      }
+    });
+    if (e.text && e.tp) {
+      const t = { type: 'text', layer: e.layer, x: e.tp[0], y: e.tp[1], h: e.th || 2.5, str: e.text, rot: 0 };
+      if (e.color !== undefined && e.color !== 256) t.color = e.color;
+      exp.push(t);
+    }
+    doc.skipped['MULTILEADER(تقريبي)'] = (doc.skipped['MULTILEADER(تقريبي)'] || 0) + 1;
+  }
+  doc.entities = exp;
   return doc;
 }
 
