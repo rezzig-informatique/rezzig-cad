@@ -23,6 +23,8 @@ jobs:
             node: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Read version
+        run: echo "PKG_VERSION=$(node -p require('./package.json').version)" >> $GITHUB_ENV
 
       # --- build GNU LibreDWG's dwg2dxf converter (GPLv3) from source ---
       - uses: msys2/setup-msys2@v2
@@ -69,12 +71,12 @@ jobs:
       - name: Install and build portable exe
         run: |
           npm install --no-save electron@${{ matrix.electron }} electron-builder@24
-          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.22.0-${{ matrix.suffix }}.exe
+          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-${{ env.PKG_VERSION }}-${{ matrix.suffix }}.exe
 
       - name: Checksums
         run: |
           cd dist
-          sha256sum RezzigCAD-0.22.0-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
+          sha256sum RezzigCAD-${{ env.PKG_VERSION }}-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
 
       - uses: actions/upload-artifact@v4
         with:
