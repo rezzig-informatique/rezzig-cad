@@ -25,7 +25,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Read version
         shell: bash
-        run: echo "PKG_VERSION=$(node -p require('./package.json').version)" >> $GITHUB_ENV
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "PKG_VERSION=$V" >> $GITHUB_ENV
 
       # --- build GNU LibreDWG's dwg2dxf converter (GPLv3) from source ---
       - uses: msys2/setup-msys2@v2
