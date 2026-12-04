@@ -13,8 +13,13 @@ let tool = 'select';
 let pending = [];
 let offsetDist = null, filletR = null;
 let mpSrc = null;
+function dimStyle() { doc.dimstyle = doc.dimstyle || { h: 2.5, asz: 2.5, ext: 0.625, dec: 2 }; return doc.dimstyle; }
+function textStyle() { doc.textstyle = doc.textstyle || { font: 'Tahoma', h: 2.5 }; return doc.textstyle; }
 let paperMode = false;
 let view3d = false;
+let view3dAng = { az: -Math.PI / 4, el: Math.atan(1 / Math.sqrt(2)) };
+let orbit = null;
+let insertBlock = null;
 let lastPoint = null;
 let mouse = { sx: 0, sy: 0, wx: 0, wy: 0 };
 let snapPt = null;
@@ -153,24 +158,26 @@ function cloneEntity(e) { return JSON.parse(JSON.stringify(e)); }
 
 /* ---------- history ---------- */
 function pushHistory() {
-  undoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks }));
+  undoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, xrefs: doc.xrefs || {}, paperEntities: doc.paperEntities || [], header: doc.header || {} }));
   if (undoStack.length > 60) undoStack.shift();
   redoStack = [];
 }
 function undo() {
   const s = undoStack.pop();
   if (!s) { toast('لا شيء للتراجع عنه'); return; }
-  redoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks }));
+  redoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, xrefs: doc.xrefs || {}, paperEntities: doc.paperEntities || [], header: doc.header || {} }));
   const o = JSON.parse(s);
   doc.entities = o.entities; doc.layers = o.layers; doc.blocks = o.blocks || {};
+  doc.xrefs = o.xrefs || {}; doc.paperEntities = o.paperEntities || []; doc.header = o.header || { insunits: 4 };
   sel.clear(); refreshLayers(); draw();
 }
 function redo() {
   const s = redoStack.pop();
   if (!s) { toast('لا شيء لإعادته'); return; }
-  undoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks }));
+  undoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, xrefs: doc.xrefs || {}, paperEntities: doc.paperEntities || [], header: doc.header || {} }));
   const o = JSON.parse(s);
   doc.entities = o.entities; doc.layers = o.layers; doc.blocks = o.blocks || {};
+  doc.xrefs = o.xrefs || {}; doc.paperEntities = o.paperEntities || []; doc.header = o.header || { insunits: 4 };
   sel.clear(); refreshLayers(); draw();
 }
 
@@ -193,7 +200,8 @@ function lwPx(e, layerOverride) {
 }
 function styleStroke(e, col, selected) {
   if (selected) { strokePath(col, 2.5, null); return; }
-  const lts = (doc.header && doc.header.ltscale) || 1;
+  let lts = (doc.header && doc.header.ltscale) || 1;
+  if (e.ltscale) lts *= e.ltscale;
   const pat = (doc.linetypes && doc.linetypes[ltOf(e)]) || LT_PATTERNS[ltOf(e)];
   const px = lwPx(e) || 1.5;
   strokePath(col, px, pat ? pat.map(d => (d <= 0 ? Math.max(-d * lts * view.scale, 0.01) : d * lts * view.scale)) : null);
@@ -245,7 +253,7 @@ function drawEntity(e, selected, layerOverride, depth) {
       ctx.rotate(e.rot || 0);
       ctx.scale(1, -1);
       ctx.fillStyle = col;
-      ctx.font = (e.h || 2.5) + "px 'Segoe UI', Tahoma, Arial, sans-serif";
+      ctx.font = (e.h || 2.5) + "px '" + (textStyle().font || 'Tahoma') + "', Tahoma, Arial, sans-serif";
       ctx.textBaseline = 'alphabetic';
       const lines = (e.str || '').split('\n');
       for (let j = 0; j < lines.length; j++) ctx.fillText(lines[j], 0, -j * (e.h || 2.5) * 1.25);
@@ -346,7 +354,12 @@ function drawEntity(e, selected, layerOverride, depth) {
       ctx.rotate(e.rot || 0);
       ctx.scale(e.sx == null ? 1 : e.sx, e.sy == null ? 1 : e.sy);
       ctx.translate(-(blk.bx || 0), -(blk.by || 0));
-      for (const be of blk.entities) drawEntity(be, selected, null, (depth || 0) + 1);
+      for (const be of blk.entities) {
+        if (be.attrib && be.tag && e.attribs && e.attribs[be.tag] != null) {
+          const sub = Object.assign({}, be, { str: String(e.attribs[be.tag]) });
+          drawEntity(sub, selected, null, (depth || 0) + 1);
+        } else drawEntity(be, selected, null, (depth || 0) + 1);
+      }
       ctx.restore();
       if (selected) {
         ctx.beginPath(); ctx.arc(e.x, e.y, 4 / view.scale, 0, Math.PI * 2);
@@ -432,8 +445,11 @@ function drawXrefs() {
 
 /* ---------- 3D isometric preview ---------- */
 function isoProject(x, y, z) {
-  const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6);
-  return [(x - y) * c, (z || 0) - (x + y) * s * 0.5];
+  /* orbit: rotate around Z by az, then tilt by el */
+  const ca = Math.cos(view3dAng.az), sa = Math.sin(view3dAng.az);
+  const x1 = x * ca - y * sa, y1 = x * sa + y * ca;
+  const ce = Math.cos(view3dAng.el), se = Math.sin(view3dAng.el);
+  return [x1, (z || 0) * ce - y1 * se];
 }
 function drawIso() {
   const ctx = cv.getContext('2d');
@@ -523,9 +539,15 @@ function draw() {
   drawGrid();
   if (!paperMode) drawXrefs();
   setXform();
+  /* viewport culling for large drawings */
+  const vt = s2w(0, 0), vb = s2w(canvas.width / dpr, canvas.height / dpr);
+  const vx0 = Math.min(vt[0], vb[0]) - 50, vx1 = Math.max(vt[0], vb[0]) + 50;
+  const vy0 = Math.min(vt[1], vb[1]) - 50, vy1 = Math.max(vt[1], vb[1]) + 50;
   for (let i = 0; i < doc.entities.length; i++) {
     const e = doc.entities[i];
     if (!isVisible(e)) continue;
+    const bb = bboxOf([e]);
+    if (bb && (bb[2] < vx0 || bb[0] > vx1 || bb[3] < vy0 || bb[1] > vy1) && e.type !== 'xline' && e.type !== 'ray') continue;
     drawEntity(e, sel.has(i), null, 0);
   }
   drawPreview();
@@ -1021,15 +1043,16 @@ function polyLen(fp) {
 /* radius/diameter dimension for arcs and circles */
 function dimRadius(e0, pos) {
   const mk = en => { en.layer = activeLayer; doc.entities.push(en); };
-  const arrow = Math.max(textH * 0.8, e0.r * 0.05);
+  const DS = dimStyle();
+  const arrow = Math.max(DS.asz, e0.r * 0.05);
   const ang = Math.atan2(pos[1] - e0.cy, pos[0] - e0.cx);
   const edge = [e0.cx + e0.r * Math.cos(ang), e0.cy + e0.r * Math.sin(ang)];
   const outside = Math.hypot(pos[0] - e0.cx, pos[1] - e0.cy) > e0.r;
   const ux = Math.cos(ang), uy = Math.sin(ang);
   mk({ type: 'line', x1: e0.cx, y1: e0.cy, x2: outside ? pos[0] : edge[0], y2: outside ? pos[1] : edge[1] });
   mk({ type: 'solid', pts: [[edge[0], edge[1]], [edge[0] - ux * arrow + -uy * arrow * 0.3, edge[1] - uy * arrow + ux * arrow * 0.3], [edge[0] - ux * arrow - -uy * arrow * 0.3, edge[1] - uy * arrow - ux * arrow * 0.3]] });
-  mk({ type: 'text', x: outside ? pos[0] : (e0.cx + edge[0]) / 2, y: outside ? pos[1] : (e0.cy + edge[1]) / 2, h: textH,
-    str: 'R' + e0.r.toFixed(2).replace(/\.?0+$/, ''), rot: ang > Math.PI / 2 || ang < -Math.PI / 2 ? ang + Math.PI : ang });
+  mk({ type: 'text', x: outside ? pos[0] : (e0.cx + edge[0]) / 2, y: outside ? pos[1] : (e0.cy + edge[1]) / 2, h: DS.h,
+    str: 'R' + e0.r.toFixed(DS.dec).replace(/\.?0+$/, ''), rot: ang > Math.PI / 2 || ang < -Math.PI / 2 ? ang + Math.PI : ang });
 }
 /* aligned dimension: extension lines, dimension line, arrowheads, measured text */
 function dimCreate(p1, p2, pos) {
@@ -1041,8 +1064,9 @@ function dimCreate(p1, p2, pos) {
   const off = (pos[0] - p1[0]) * nx + (pos[1] - p1[1]) * ny;
   if (!off) return;
   const s = off >= 0 ? 1 : -1;
-  const arrow = Math.max(textH * 0.8, L * 0.02);
-  const ext = [arrow * 0.5 * s, 0];
+  const DS = dimStyle();
+  const arrow = Math.max(DS.asz, L * 0.02);
+  const ext = [Math.max(DS.ext, arrow * 0.5) * s, 0];
   const d1 = [p1[0] + nx * off, p1[1] + ny * off];
   const d2 = [p2[0] + nx * off, p2[1] + ny * off];
   const mk = e => { e.layer = activeLayer; doc.entities.push(e); };
@@ -1054,7 +1078,7 @@ function dimCreate(p1, p2, pos) {
   let rot = Math.atan2(uy, ux);
   if (rot > Math.PI / 2) rot -= Math.PI;
   if (rot < -Math.PI / 2) rot += Math.PI;
-  mk({ type: 'text', x: (d1[0] + d2[0]) / 2 + nx * textH * 0.6 * s, y: (d1[1] + d2[1]) / 2 + ny * textH * 0.6 * s, h: textH, str: (Math.round(L * 100) / 100).toString(), rot: rot });
+  mk({ type: 'text', x: (d1[0] + d2[0]) / 2 + nx * DS.h * 0.6 * s, y: (d1[1] + d2[1]) / 2 + ny * DS.h * 0.6 * s, h: DS.h, str: L.toFixed(DS.dec).replace(/\.?0+$/, ''), rot: rot });
 }
 function arraySelected(rows, cols, dx, dy, polar, count, ang) {
   if (!sel.size) return false;
@@ -1191,10 +1215,20 @@ function doClick(p) {
     case 'point':
       addEntity({ type: 'point', x: p[0], y: p[1] });
       break;
+    case 'attdef': {
+      const tag = prompt('وسم الخاصية (مثال: NAME):');
+      if (!tag) { setTool('select'); break; }
+      const def = prompt('القيمة الافتراضية:', '');
+      addEntity({ type: 'text', attrib: true, tag: tag.toUpperCase(), x: p[0], y: p[1], h: textH, str: def || tag.toUpperCase(), rot: 0 });
+      toast('عرّف خاصية ' + tag.toUpperCase() + ' — أنشئ بلوكاً يحويها وستُطلب قيمتها عند الإدراج');
+      setTool('select');
+      break;
+    }
     case 'text': case 'mtext': {
       const s = prompt(tool === 'mtext' ? 'النص متعدد الأسطر (اكتب \\n لسطر جديد):' : 'النص:');
       if (s) {
         const str = tool === 'mtext' ? s.replace(/\\n/g, '\n') : s;
+        textH = textStyle().h;
         addEntity({ type: 'text', x: p[0], y: p[1], h: textH, str: str, rot: 0, mtext: tool === 'mtext' || str.indexOf('\n') >= 0 });
       }
       setTool('select');
@@ -1234,6 +1268,75 @@ function doClick(p) {
       toast('تم البثق — بدّل إلى عرض 3D للمعاينة');
       setTool('select');
       draw();
+      break;
+    }
+    case 'explode': {
+      if (!sel.size) { const ii = pickAt(p[0], p[1]); if (ii >= 0) sel = new Set([ii]); }
+      if (!sel.size) { toast('حدد بلوكات/هاشور للتفجير'); break; }
+      pushHistory();
+      const idxs = [...sel].sort((a2, b2) => a2 - b2);
+      const news = [];
+      const remove = new Set();
+      idxs.forEach(i => {
+        const e0 = doc.entities[i];
+        if (e0.type === 'insert') {
+          const blk = doc.blocks[e0.name];
+          if (blk) {
+            const flat = DXF.flatten({ layers: doc.layers, blocks: doc.blocks, header: doc.header, entities: [e0] });
+            flat.entities.forEach(fe => { news.push(fe); });
+            remove.add(i);
+          }
+        } else if (e0.type === 'hatch') {
+          /* hatch -> boundary polylines */
+          (e0.loops || []).forEach(lp => {
+            if (lp.pts && lp.pts.length > 1) news.push({ type: 'polyline', layer: e0.layer || '0', points: lp.pts.map(pt => [pt[0], pt[1]]), bulges: (lp.bulges || []).map(b => b || 0), closed: lp.closed !== false });
+          });
+          remove.add(i);
+        }
+      });
+      if (remove.size) {
+        doc.entities = doc.entities.filter((_, i) => !remove.has(i)).concat(news);
+        sel.clear(); draw();
+        toast('تم التفجير: ' + remove.size + ' عنصر');
+      } else toast('التفجير يعمل على البلوكات والهاشور');
+      break;
+    }
+    case 'box': case 'cylinder': {
+      pending.push(p);
+      if (pending.length >= 2) {
+        const hv = parseFloat(prompt('الارتفاع:', '30'));
+        if (!(hv > 0)) { pending = []; break; }
+        pushHistory();
+        const c = pending[0], q = pending[1];
+        const lay = activeLayer;
+        if (tool === 'box') {
+          const x0 = Math.min(c[0], q[0]), x1 = Math.max(c[0], q[0]);
+          const y0 = Math.min(c[1], q[1]), y1 = Math.max(c[1], q[1]);
+          const corners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+          for (let j = 0; j < 4; j++) {
+            const q1 = corners[j], q2 = corners[(j + 1) % 4];
+            doc.entities.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], hv], [q1[0], q1[1], hv]] });
+          }
+          for (let j = 0; j < 4; j++) {
+            const q1 = corners[j], q2 = corners[(j + 1) % 4];
+            doc.entities.push({ type: 'face', layer: lay, pts: [[(x0 + x1) / 2, (y0 + y1) / 2, hv], [q1[0], q1[1], hv], [q2[0], q2[1], hv]] });
+          }
+        } else {
+          const r = Math.hypot(q[0] - c[0], q[1] - c[1]);
+          const n = 24;
+          for (let j = 0; j < n; j++) {
+            const a1 = j / n * Math.PI * 2, a2 = (j + 1) / n * Math.PI * 2;
+            const q1 = [c[0] + r * Math.cos(a1), c[1] + r * Math.sin(a1)];
+            const q2 = [c[0] + r * Math.cos(a2), c[1] + r * Math.sin(a2)];
+            doc.entities.push({ type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], hv], [q1[0], q1[1], hv]] });
+            doc.entities.push({ type: 'face', layer: lay, pts: [[c[0], c[1], hv], [q1[0], q1[1], hv], [q2[0], q2[1], hv]] });
+          }
+        }
+        toast('أُنشئ المجسّم — بدّل إلى عرض 3D');
+        pending = [];
+        setTool('select');
+        draw();
+      }
       break;
     }
     case 'matchprop': {
@@ -1467,8 +1570,21 @@ function doClick(p) {
     case 'insert': {
       const names = Object.keys(doc.blocks).filter(n => n.charAt(0) !== '*');
       if (!names.length) { toast('لا توجد بلوكات معرفة'); setTool('select'); break; }
-      const bn = prompt('اسم البلوك للإدراج:\n' + names.join('، '), names[0]);
-      if (bn && doc.blocks[bn]) addEntity({ type: 'insert', name: bn, x: p[0], y: p[1], sx: 1, sy: 1, rot: 0 });
+      let bn = insertBlock;
+      if (!bn || !doc.blocks[bn]) bn = prompt('اسم البلوك للإدراج:\n' + names.join('، '), names[0]);
+      if (bn && doc.blocks[bn]) {
+        const blk2 = doc.blocks[bn];
+        const ins = { type: 'insert', name: bn, x: p[0], y: p[1], sx: 1, sy: 1, rot: 0 };
+        const tags = (blk2.entities || []).filter(be => be.attrib && be.tag);
+        if (tags.length) {
+          ins.attribs = {};
+          tags.forEach(t2 => {
+            const v = prompt('قيمة الخاصية ' + t2.tag + ':', t2.str || '');
+            ins.attribs[t2.tag] = v != null ? v : (t2.str || '');
+          });
+        }
+        addEntity(ins);
+      }
       pending = [];
       break;
     }
@@ -1494,6 +1610,7 @@ function evtPos(ev) {
 }
 canvas.addEventListener('mousedown', ev => {
   const [sx, sy] = evtPos(ev);
+  if (view3d && ev.button === 0) { orbit = { sx: sx, sy: sy, az: view3dAng.az, el: view3dAng.el }; ev.preventDefault(); return; }
   if (ev.button === 1 || tool === 'pan' || (ev.button === 0 && ev.altKey)) {
     drag = { sx: sx, sy: sy, ox: view.ox, oy: view.oy };
     ev.preventDefault();
@@ -1509,6 +1626,12 @@ canvas.addEventListener('mousemove', ev => {
   mouse.sx = sx; mouse.sy = sy;
   const [wx, wy] = s2w(sx, sy);
   mouse.wx = wx; mouse.wy = wy;
+  if (orbit) {
+    view3dAng.az = orbit.az + (sx - orbit.sx) * 0.01;
+    view3dAng.el = Math.max(-1.4, Math.min(1.4, orbit.el + (sy - orbit.sy) * 0.01));
+    drawIso();
+    return;
+  }
   if (drag) {
     view.ox = drag.ox + (sx - drag.sx);
     view.oy = drag.oy + (sy - drag.sy);
@@ -1516,7 +1639,7 @@ canvas.addEventListener('mousemove', ev => {
   snapPt = findSnap(wx, wy);
   draw();
 });
-window.addEventListener('mouseup', () => { drag = null; });
+window.addEventListener('mouseup', () => { drag = null; orbit = null; });
 canvas.addEventListener('contextmenu', ev => ev.preventDefault());
 canvas.addEventListener('wheel', ev => {
   ev.preventDefault();
@@ -1540,16 +1663,26 @@ window.addEventListener('keydown', ev => {
     }
   }
   else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); }
   else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); saveDXF(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'o') { ev.preventDefault(); document.getElementById('btn-open').click(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'p') { ev.preventDefault(); openPlotDialog(); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(doc.entities.map((_, i) => i)); refreshProps(); draw(); }
   else if (ev.key === 'F8') { ev.preventDefault(); toggleOrtho(); }
   else if (ev.key === 'F7') { ev.preventDefault(); toggleGrid(); }
+  else if (ev.key === 'F3') { ev.preventDefault(); toggleSnap(); }
   else if (ev.key.toLowerCase() === 'l' && !ev.ctrlKey) setTool('line');
   else if (ev.key.toLowerCase() === 'a' && !ev.ctrlKey) setTool('arc');
   else if (ev.key.toLowerCase() === 'd' && !ev.ctrlKey) setTool('circle');
   else if (ev.key.toLowerCase() === 'e' && !ev.ctrlKey) setTool('erase');
   else if (ev.key.toLowerCase() === 'm' && !ev.ctrlKey) setTool('move');
   else if (ev.key.toLowerCase() === 't' && !ev.ctrlKey) setTool('text');
-  else if (ev.key.toLowerCase() === 'c' && tool === 'polyline') execCommand('c');
+  else if (ev.key.toLowerCase() === 'h' && !ev.ctrlKey) setTool('hatch');
+  else if (ev.key.toLowerCase() === 'b' && !ev.ctrlKey) setTool('block');
+  else if (ev.key.toLowerCase() === 'i' && !ev.ctrlKey) setTool('insert');
+  else if (ev.key.toLowerCase() === 'x' && !ev.ctrlKey) setTool('explode');
+  else if (ev.key.toLowerCase() === 'c' && !ev.ctrlKey) { if (tool === 'polyline' && pending.length) execCommand('c'); else setTool('circle'); }
+  else if (ev.key === ' ' && tool !== 'select') { ev.preventDefault(); cmdFocus(); }
   else if (ev.key === 'Enter') cmdFocus();
 });
 
@@ -1700,6 +1833,25 @@ function refreshLayers() {
     row.onclick = () => { activeLayer = name; refreshLayers(); };
     layersEl.appendChild(row);
   });
+  /* tool palette: block library */
+  const bnames = Object.keys(doc.blocks).filter(n => n.charAt(0) !== '*');
+  if (bnames.length) {
+    const hd = document.createElement('div');
+    hd.style.cssText = 'padding:5px 6px;font-size:11px;color:#8ab4ff;border-top:1px solid #343a47;margin-top:4px';
+    hd.textContent = 'لوحة البلوكات (انقر للإدراج)';
+    layersEl.appendChild(hd);
+    bnames.forEach(bn => {
+      const row = document.createElement('div');
+      row.className = 'layer-row';
+      const nmEl = document.createElement('span');
+      nmEl.className = 'lname';
+      nmEl.textContent = bn;
+      nmEl.title = 'انقر للإدراج';
+      row.appendChild(nmEl);
+      row.onclick = () => { insertBlock = bn; setTool('insert'); toast('انقر لإدراج البلوك: ' + bn); };
+      layersEl.appendChild(row);
+    });
+  }
   /* xrefs */
   const xrs = doc.xrefs || {};
   Object.keys(xrs).forEach(nm => {
@@ -1768,8 +1920,12 @@ function saveDXF() {
 async function saveDWG() {
   if (window.electronAPI && window.electronAPI.saveDwg) {
     try {
+      let ver = prompt('إصدار DWG للتصدير (2000 أو 2004 أو 2007 أو 2010 أو 2013 أو 2018):', '2000');
+      if (ver == null) return;
+      ver = 'r' + (ver.replace(/[^0-9]/g, '') || '2000');
+      if (['r2000', 'r2004', 'r2007', 'r2010', 'r2013', 'r2018'].indexOf(ver) < 0) { toast('إصدار غير مدعوم: ' + ver); return; }
       const flat = DXF.flatten(doc);
-      const res = await window.electronAPI.saveDwg(DXF.write(flat));
+      const res = await window.electronAPI.saveDwg(DXF.write(flat), ver);
       if (res && res.ok) toast('تم تصدير DWG: ' + res.path);
       else if (res && res.error) toast('تصدير DWG: ' + res.error);
     } catch (e) { toast('تصدير DWG فشل: ' + e.message); }
@@ -1929,6 +2085,7 @@ const COMMANDS = {
   'polygon': 'polygon', 'pol': 'polygon', 'مضلع': 'polygon',
   'point': 'point', 'po': 'point', 'نقطة': 'point',
   'matchprop': 'matchprop', 'ma': 'matchprop', 'مطابقة': 'matchprop',
+  'explode': 'explode', 'x': 'explode', 'تفجير': 'explode',
   'dist': 'dist', 'مسافة': 'dist',
   'area': 'area', 'مساحة': 'area',
   'pan': 'pan', 'p': 'pan'
@@ -1991,7 +2148,7 @@ function execCommand(txt) {
   const relMatch = raw.match(/^@?(-?[\d.]+)[,،](-?[\d.]+)$/);
   const polMatch = raw.match(/^@(-?[\d.]+)<(-?[\d.]+)$/);
   const numMatch = raw.match(/^-?[\d.]+$/);
-  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point'];
+  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point', 'explode'];
   if (toolsWithPoints.indexOf(tool) >= 0) {
     if (relMatch && raw.charAt(0) !== '@') { doClick([parseFloat(relMatch[1]), parseFloat(relMatch[2])]); lastPoint = [parseFloat(relMatch[1]), parseFloat(relMatch[2])]; return; }
     if (relMatch && raw.charAt(0) === '@' && lastPoint) { const p = [lastPoint[0] + parseFloat(relMatch[1]), lastPoint[1] + parseFloat(relMatch[2])]; doClick(p); lastPoint = p; return; }
@@ -2012,6 +2169,26 @@ function execCommand(txt) {
   if (COMMANDS[low]) { setTool(COMMANDS[low]); return; }
   if (low === 'undo' || low === 'u' || raw === 'تراجع') { undo(); return; }
   if (low === 'redo' || raw === 'إعادة') { redo(); return; }
+  if (low === 'ddim' || raw === 'نمط أبعاد') {
+    const DS = dimStyle();
+    const h = parseFloat(prompt('ارتفاع نص البعد:', DS.h));
+    if (h > 0) { pushHistory(); DS.h = h; textH = h; thInput.value = h; }
+    const asz = parseFloat(prompt('حجم السهم:', DS.asz));
+    if (asz > 0) { pushHistory(); DS.asz = asz; }
+    const dec = parseInt(prompt('عدد الكسور العشرية:', DS.dec));
+    if (dec >= 0 && dec <= 8) { pushHistory(); DS.dec = dec; }
+    toast('نمط الأبعاد: ارتفاع ' + DS.h + '، سهم ' + DS.asz + '، كسور ' + DS.dec);
+    return;
+  }
+  if (low === 'style' || raw === 'نمط نص') {
+    const TS = textStyle();
+    const f = prompt('الخط (Tahoma أو Arial):', TS.font);
+    if (f) { pushHistory(); TS.font = f; }
+    const h2 = parseFloat(prompt('الارتفاع الافتراضي:', TS.h));
+    if (h2 > 0) { pushHistory(); TS.h = h2; textH = h2; thInput.value = h2; }
+    toast('نمط النص: ' + TS.font + ' بارتفاع ' + TS.h);
+    return;
+  }
   if (low === 'purge' || raw === 'تنظيف') {
     pushHistory();
     const usedBlocks = new Set();
@@ -2130,6 +2307,24 @@ function refreshProps() {
   });
   wsel.addEventListener('change', () => { pushHistory(); if (wsel.value === '') delete e.linewt; else e.linewt = parseInt(wsel.value); draw(); });
   mkRow('سماكة الخط', wsel);
+  /* block attributes */
+  if (e.type === 'insert' && e.attribs) {
+    Object.keys(e.attribs).forEach(tag => {
+      const inp2 = mkInput(e.attribs[tag], true);
+      inp2.addEventListener('change', () => { pushHistory(); e.attribs[tag] = inp2.value; draw(); });
+      mkRow('خاصية ' + tag, inp2);
+    });
+  }
+  /* linetype scale */
+  const ltsInp = mkInput(e.ltscale != null ? e.ltscale : '');
+  ltsInp.placeholder = '1';
+  ltsInp.addEventListener('change', () => {
+    pushHistory();
+    const v = parseFloat(ltsInp.value);
+    if (v > 0) e.ltscale = v; else delete e.ltscale;
+    draw();
+  });
+  mkRow('مقياس نوع الخط', ltsInp);
   /* geometry fields */
   (PROP_FIELDS[e.type] || []).forEach(f => {
     const inp = mkInput(e[f[0]], f[2] === 'text');
@@ -2178,11 +2373,17 @@ function printPlot(opts) {
   octx.lineCap = 'round';
   const drawE = (e) => {
     if (!isVisible(e)) return;
-    const col = opts.mono ? '#000000' : (DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#000000');
+    let col = DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#000000';
+    if (opts.style === 'mono') col = '#000000';
+    else if (opts.style === 'gray') {
+      const c2 = parseInt(col.slice(1), 16);
+      const lum = Math.round(0.3 * (c2 >> 16) + 0.59 * ((c2 >> 8) & 255) + 0.11 * (c2 & 255));
+      col = 'rgb(' + lum + ',' + lum + ',' + lum + ')';
+    }
     octx.strokeStyle = col;
     octx.fillStyle = col;
     const lwt = e.linewt != null && e.linewt >= 0 ? e.linewt : (layerOf(e) || {}).linewt;
-    octx.lineWidth = (lwt != null && lwt >= 0 ? Math.max(1, lwt / 100 * pxmm) : 1) / sc;
+    octx.lineWidth = (lwt != null && lwt >= 0 ? Math.max(1, lwt / 100 * pxmm * (opts.lwscale || 1)) : 1) / sc;
     octx.beginPath();
     switch (e.type) {
       case 'line': octx.moveTo(e.x1, e.y1); octx.lineTo(e.x2, e.y2); octx.stroke(); break;
@@ -2275,7 +2476,8 @@ function openPlotDialog() {
       paper: document.getElementById('plot-paper').value,
       orient: document.getElementById('plot-orient').value,
       scale: document.getElementById('plot-scale').value,
-      mono: document.getElementById('plot-mono').checked
+      style: document.getElementById('plot-style').value,
+      lwscale: parseFloat(document.getElementById('plot-lwscale').value) || 1
     });
   };
 }

@@ -104,6 +104,12 @@
     <button data-tool="area" title="قياس مساحة">مساحة</button>
     <button data-tool="extrude" title="بثق شكل مغلق إلى مجسّم 3D">بثق</button>
     <button data-tool="matchprop" title="مطابقة خصائص عنصر آخر">مطابقة</button>
+    <button data-tool="leader" title="خط موجه مع سهم ونص">موجه</button>
+    <button data-tool="table" title="جدول">جدول</button>
+    <button data-tool="box" title="صندوق 3D">صندوق</button>
+    <button data-tool="cylinder" title="أسطوانة 3D">أسطوانة</button>
+    <button data-tool="explode" title="تفجير بلوك/هاشور">تفجير</button>
+    <button data-tool="attdef" title="تعريف خاصية بلوك (ATTDEF)">خاصية</button>
     <span class="sep"></span>
     <button data-tool="pan" title="أو اسحب بزر الفأرة الأوسط">تحريك العرض</button>
     <button id="btn-zin">+</button>
@@ -165,7 +171,12 @@
         <option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option>
         <option value="50" selected>1:50</option><option value="100">1:100</option>
       </select></label>
-      <label><input type="checkbox" id="plot-mono" checked> أحادي اللون (أسود)</label>
+      <label>نمط الطباعة: <select id="plot-style" style="background:#12151b;color:#e6e6e6">
+        <option value="mono" selected>أحادي اللون (monochrome)</option>
+        <option value="gray">تدرج رمادي</option>
+        <option value="color">بالألوان</option>
+      </select></label>
+      <label>مقياس سماكة الخطوط: <input type="number" id="plot-lwscale" value="1" step="0.1" min="0.1" style="width:56px;background:#12151b;color:#e6e6e6"></label>
       <div style="color:#889;font-size:11px">المقياس يفترض أن وحدة الرسم = ملم.</div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
         <button id="plot-cancel" style="background:#262b36;color:#e6e6e6;border:1px solid #343a47;border-radius:6px;padding:4px 12px">إلغاء</button>

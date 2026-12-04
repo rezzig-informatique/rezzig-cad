@@ -101,6 +101,7 @@ function parseEntity(pairs, i) {
       else if (c === 62) e.color = parseInt(v);
       else if (c === 6 && v.toUpperCase() !== 'BYLAYER') e.linetype = v.toUpperCase();
       else if (c === 370) e.linewt = parseInt(v);
+      else if (c === 48) e.ltscale = num(v);
       else if (c === 67 && v === '1') e.paper = true;
       else if (c === 63 && e.fillColor === undefined) e.fillColor = parseInt(v);
       else if (c === 75) e.solid = v === '1';
@@ -241,6 +242,7 @@ function parseEntity(pairs, i) {
   if (has(62) && parseInt(map[62]) !== 256) e.color = parseInt(map[62]);
   if (map[6] && map[6].toUpperCase() !== 'BYLAYER') e.linetype = map[6].toUpperCase();
   if (has(370)) e.linewt = parseInt(map[370]);
+  if (has(48)) e.ltscale = num(map[48]);
   if (map[67] === '1') e.paper = true;
   return [e, i, null];
 }
@@ -507,6 +509,7 @@ function flatten(doc) {
       if (be.type === 'insert') expandInsert(be, m2, depth + 1, sink);
       else {
         const c = cloneE(be);
+        if (c.attrib && c.tag && ins.attribs && ins.attribs[c.tag] != null) c.str = String(ins.attribs[c.tag]);
         c.rotm = (c.rotm || 0) + rotm;
         sink.push(applyM(c, m2, s));
       }
@@ -562,6 +565,7 @@ function writeEntity(p, e) {
     if (col) p(62, col);
     if (e.linetype) p(6, e.linetype);
     if (e.linewt != null) p(370, e.linewt);
+    if (e.ltscale != null && e.ltscale !== 1) p(48, fmt(e.ltscale));
   };
   switch (e.type) {
     case 'line':
