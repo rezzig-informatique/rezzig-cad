@@ -7,8 +7,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
 | | |
 |---|---|
-| ![RezzigCAD على ويندوز / on Windows](docs/screenshots/desktop.png) | ![شريط الأدوات العربي / Arabic toolbar](docs/screenshots/tools.png) |
-| ![المقابض الزرقاء للتعديل / Blue grips editing](docs/screenshots/grips.png) | |
+| ![RezzigCAD v0.16](docs/screenshots/app-v0.16.0.png) | ![RezzigCAD على ويندوز / on Windows](docs/screenshots/desktop.png) |
+| ![شريط الأدوات العربي / Arabic toolbar](docs/screenshots/tools.png) | ![المقابض الزرقاء للتعديل / Blue grips editing](docs/screenshots/grips.png) |
 
 ## المميزات | Features
 
@@ -24,7 +24,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **دعم اللمس للهواتف والأجهزة اللوحية (أندرويد)**: إصبع واحد = رسم/تحديد/سحب نافذة التحديد/سحب المقابض، إصبعان = تكبير بالقرص وتحريك العرض، ضغطة مطوّلة = إنهاء السلسلة (مثل الزر الأيمن)، نقرة مزدوجة بأداة التحديد = ملاءمة الرسم، لوحة طبقات تنزلق فوق الشاشة على الهواتف الصغيرة، أزرار أكبر للمس.
 - **تحرير بالمقابض (GRIPS)**: حدد عنصراً لتظهر مقابض زرقاء — اسحبها للتمدد/التحريك (نهايات الخطوط، رؤوس متعدد الخطوط، مركز ونصف قطر الدائرة/القوس، محور القطع الناقص، مواضع النصوص والبلوكات)، تعمل بالفأرة واللمس، والتراجع يعيد الحركة كاملة.
 - **إدخال ديناميكي (DYN)**: قراءة حية قرب المؤشر للإحداثيات أو المسافة والزاوية أثناء الرسم — F12 أو زر «إدخال» في شريط الحالة.
-- أدوات تعديل متقدمة: **كسر (BREAK)** عند نقطة للخط/القوس/الدائرة/متعدد الخطوط، **دمج (JOIN)** للعناصر المتصلة في متعدد خطوط، **تحرير متعدد الخطوط (PEDIT)**: إغلاق/فتح وإضافة وحذف الرؤوس، **إطالة (LENGTHEN)** بطول كلي، **تقسيم (DIVIDE)** و**قياس (MEASURE)** بنقاط أو بلوكات على طول العنصر (مع تدوير البلوك باتجاه المسار)، **بحث واستبدال (FIND)** في النصوص والخصائص، **تحديد سريع (QSELECT)** حسب النوع والطبقة، **قائمة (LIST)** لعرض بيانات أي عنصر، **استدارة (REVOLVE)** لإنشاء مجسّم 3D من شكل جانبي حول محور.
+- أدوات تعديل متقدمة: **كسر (BREAK)** عند نقطة للخط/القوس/الدائرة/متعدد الخطوط، **دمج (JOIN)** للعناصر المتصلة في متعدد خطوط، **تحرير متعدد الخطوط (PEDIT)**: إغلاق/فتح وإضافة وحذف الرؤوس، **إطالة (LENGTHEN)** بطول كلي، **تقسيم (DIVIDE)** و**قياس (MEASURE)** بنقاط أو بلوكات على طول العنصر (مع تدوير البلوك باتجاه المسار)، **شطبة (CHAMFER)** بين خطين بمسافة واحدة أو مسافتين (D=…), **بحث واستبدال (FIND)** في النصوص والخصائص، **تحديد سريع (QSELECT)** حسب النوع والطبقة، **قائمة (LIST)** لعرض بيانات أي عنصر، **استدارة (REVOLVE)** لإنشاء مجسّم 3D من شكل جانبي حول محور.
 - **تتبع قطبي (POLAR)** بزوايا 45 درجة (F10)، **تكبير بنافذة (Z)**، و**تكبير سابق (ZP)** بسجل عروض، عروض 3D جاهزة (علوي/أمامي/جانبي/أيزو: 3DTOP/3DFRONT/3DRIGHT/3DISO).
 - **مط (STRETCH)** للرؤوس داخل نافذة تقاطع، **محاذاة (ALIGN)** بنقطتي مصدر وهدف (تحريك+تدوير+تحجيم).
 - **تصدير التحديد (WBLOCK)**: حدّد عناصر ثم اكتب `WBLOCK` لتصديرها كملف DXF مستقل.
@@ -62,7 +62,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - Layers, object snaps (endpoint/midpoint/center), ortho (F8), grid (F7), zoom/pan/fit.
 - **Grip editing (GRIPS)**: select an entity and drag its grips to stretch/move (line ends, polyline vertices, circle/arc center+radius, ellipse axis, text/block positions), works with mouse and touch, single undo per drag.
 - **Dynamic input (DYN)**: live heads-up readout of coordinates or distance+angle while drawing — F12 or the status-bar toggle.
-- Advanced editing: **BREAK** at point (line/arc/circle/polyline), **JOIN** connected entities into one polyline, **PEDIT** close/open plus vertex add/remove, **LENGTHEN** to a total length, **DIVIDE**/**MEASURE** with points or blocks along an entity (blocks aligned to the path direction), **FIND** replace across texts and attributes, **QSELECT** by type and layer, **LIST** entity data, **REVOLVE** a profile into a 3D solid.
+- Advanced editing: **BREAK** at point (line/arc/circle/polyline), **JOIN** connected entities into one polyline, **PEDIT** close/open plus vertex add/remove, **LENGTHEN** to a total length, **DIVIDE**/**MEASURE** with points or blocks along an entity (blocks aligned to the path direction), **CHAMFER** between two lines with one or two distances (D=…), **FIND** replace across texts and attributes, **QSELECT** by type and layer, **LIST** entity data, **REVOLVE** a profile into a 3D solid.
 - **Polar tracking** (45° steps, F10), **zoom window (Z)** and **zoom previous (ZP)** with view history, 3D view presets (3DTOP/3DFRONT/3DRIGHT/3DISO).
 - **STRETCH** vertices inside a crossing window, **ALIGN** by two source/target point pairs (move+rotate+scale).
 - MULTILEADER entities import as an editable approximation (leader polyline + text).
