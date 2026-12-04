@@ -7,6 +7,12 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
 - فتح ملفات **DXF** (كل الإصدارات ASCII من R12 إلى 2018) مباشرة — قارئ مكتوب من الصفر.
 - فتح ملفات **DWG** (R13 إلى 2018) عبر محوّل GNU LibreDWG المدمج في نسخة exe.
+- أدوات رسم: خط، متعدد خطوط (مع أقواس)، مستطيل، مضلع منتظم، دائرة، قوس، قطع ناقص، نقطة، نص، **نص متعدد الأسطر (MTEXT)**.
+- أدوات تعديل: تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة (مستطيلة/دائرية)، إزاحة، تقويس، قص، تمديد، حذف، مطابقة خصائص، تراجع/إعادة، تنظيف (PURGE).
+- بلوكات (إنشاء/إدراج)، **مرفقات خارجية (XREF)** بعرض شبحي ودمج كبلوك، أبعاد (طولي ونصف قطر)، هاشور (مصمت وأنماط)، قياس مسافة ومساحة.
+- **بثق 3D** للأشكال المغلقة + **معاينة ثلاثية الأبعاد** أيزومترية.
+- طباعة/تصدير PDF بحوار طباعة (مقاس الورقة، الاتجاه، المقياس 1:1 إلى 1:100، أحادي/ألوان).
+- إدارة طبقات: لون، نوع خط، سماكة خط، إظهار/إخفاء، إعادة تسمية.
 - الكيانات المدعومة: خطوط، متعدد خطوط (مع الأقواس/bulges)، دوائر، أقواس، قطوع ناقصة، نصوص (عربية وأجنبية)، MTEXT، نقاط، SOLID/TRACE، 3DFACE، بلوكات INSERT متداخلة مع نصوص ATTRIB، أبعاد DIMENSION (عرض)، هاشور HATCH (مصمت وأنماط خطوط)، خطوط إنشاء XLINE/RAY، الطبقات بألوانها وحالتها.
 - الرسم: خط، متعدد خطوط، مستطيل، دائرة، قوس بثلاث نقاط، نص، بُعد بين نقطتين. التعديل: تحديد، تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة، إزاحة، تقويس، قص، تمديد، حذف، تراجع.
 - سطر أوامر بالعربية والإنجليزية مع إدخال إحداثيات (x,y و @dx,dy و @مسافة<زاوية)، لوحة خصائص، أنواع وسماكات الخطوط، عرض مساحة الورق مع الإطارات، طباعة/PDF.
@@ -16,6 +22,12 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
 - Opens **DXF** (ASCII R12–2018) natively — parser written from scratch.
 - Opens **DWG** (R13–2018) via the bundled GNU LibreDWG `dwg2dxf` converter (exe build).
+- Draw: line, polyline (with arcs), rectangle, regular polygon, circle, arc, ellipse, point, text, **multiline text (MTEXT)**.
+- Modify: move, copy, rotate, mirror, scale, array (rect/polar), offset, fillet, trim, extend, erase, match properties, undo/redo, purge.
+- Blocks (create/insert), **external references (XREF)** with ghost display and bind-to-block, dimensions (aligned + radius), hatch (solid + patterns), distance/area inquiry.
+- **3D extrude** of closed shapes + **isometric 3D preview**.
+- Print/PDF dialog (paper size, orientation, scale 1:1–1:100, mono/color).
+- Layer manager: color, linetype, lineweight, on/off, rename.
 - Entities: LINE, LWPOLYLINE/POLYLINE with bulges, CIRCLE, ARC, ELLIPSE, TEXT/MTEXT, POINT, SOLID/TRACE, 3DFACE, INSERT blocks with ATTRIB, DIMENSION (display), HATCH (solid + line patterns), XLINE/RAY, layers with colors and frozen state.
 - Drawing: line, polyline, rectangle, circle, 3-point arc, text, aligned dimension. Editing: select, move, copy, rotate, mirror, scale, array, offset, fillet, trim, extend, delete, undo.
 - Arabic/English command line with typed coordinates, properties panel, linetypes/lineweights, paper-space view with viewports, print/PDF.
@@ -26,8 +38,14 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
 - ملفات DWG الحديثة جداً (إصدار 2023 وما بعده) قد لا تُفتح — حدود مكتبة LibreDWG نفسها.
 - تصدير **DWG** (إصدار R2000) متوفّر في نسخة exe عبر أداة `dxf2dwg` من LibreDWG — **تجريبي**: البلوكات تُفكَّك إلى عناصر عادية، والهاشور ذو الحدود المنحنية يُحوَّل إلى مقاطع مستقيمة دقيقة، ولا تُصدَّر أنواع العناصر المتخطّاة أصلاً.
+- المرفقات الخارجية تُحفظ في ملف المشروع فقط؛ في DXF تُدمج أولاً بزر «دمج». المرفقات لا تُصدَّر إلى DWG.
+- عرض 3D للمعاينة فقط (إيزومتري ثابت) — التحرير يتم في العرض العلوي ثنائي الأبعاد.
+- نصف قطر المحور الثاني للقطع الناقص يُقدَّر من نقطة ثالثة (مسافة عمودية عن المحور الأول).
 - كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، ACAD_TABLE، MULTILEADER، MLINE، LIGHT، كيانات مساحة الورق (VIEWPORT)، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
-- Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, MLINE, LIGHT, paper-space VIEWPORTs; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
+- Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported.
+- XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
+- The 3D view is a fixed isometric preview; editing happens in the 2D top view.
+- Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, MLINE, LIGHT, paper-space VIEWPORTs; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
 
 ## ويندوز 7 / 10 / 11 | Windows versions
 
