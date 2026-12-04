@@ -492,6 +492,14 @@ check('3dface z roundtrip', (() => {
   return !!f && Math.abs((f.pts[2][2] || 0) - 5) < 1e-9;
 })());
 
+// linetype scale roundtrip
+const ldoc = { layers: {}, blocks: {}, header: {}, entities: [{ type: 'line', layer: '0', x1: 0, y1: 0, x2: 5, y2: 5, linetype: 'DASHED', ltscale: 2 }] };
+const lrt = DXF.parse(DXF.write(ldoc));
+check('ltscale roundtrip', (() => {
+  const l = lrt.entities.find(e => e.type === 'line');
+  return !!l && Math.abs((l.ltscale || 0) - 2) < 1e-9;
+})());
+
 fs.writeFileSync('/tmp/sample-test.dxf', sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);
