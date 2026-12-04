@@ -3,17 +3,16 @@
 برنامج رسم هندسي ثنائي الأبعاد (2D CAD) مجاني ومفتوح المصدر، بواجهة عربية، يعمل على ويندوز.
 A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
-## المميزات | Features
+## المميزات
 
 - فتح ملفات **DXF** (كل الإصدارات ASCII من R12 إلى 2018) مباشرة — قارئ مكتوب من الصفر.
 - فتح ملفات **DWG** (R13 إلى 2018) عبر محوّل GNU LibreDWG المدمج في نسخة exe.
-- أدوات رسم: خط، متعدد خطوط (مع أقواس)، مستطيل، مضلع منتظم، دائرة، قوس، قطع ناقص، نقطة، نص، **نص متعدد الأسطر (MTEXT)**، جداول، خطوط موجهة (LEADER).
+- أدوات رسم: خط، متعدد خطوط (مع أقواس)، مستطيل، مضلع منتظم، دائرة، قوس، قطع ناقص، نقطة، نص، **نص متعدد الأسطر (MTEXT)**، جداول، خطوط موجهة (LEADER)، خطوط إنشاء (XLINE/RAY).
+- أدوات تعديل: تحديد بالنافذة (يسار=احتواء كامل، يمين=تقاطع)، تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة (مستطيلة/دائرية)، إزاحة، تقويس، قص، تمديد، حذف، مطابقة خصائص، تراجع/إعادة، تنظيف (PURGE).
 - تفجير البلوكات والهاشور (EXPLODE)، أنماط أبعاد قابلة للتخصيص (DDIM: ارتفاع النص، حجم السهم، الكسور)، أنماط نص (STYLE: الخط والارتفاع)، مقياس نوع الخط لكل عنصر وللرسم كاملاً.
 - لوحة بلوكات للإدراج السريع مع إعادة تسمية البلوكات وحذفها (يظهر عدد الإدراجات)، اختصارات لوحة مفاتيح شبيهة بأوتوكاد (L, C, A, M, E, T, H, B, I, X, F3, F7, F8, Ctrl+Z/Y/S/O/P/A/C/V).
 - خصائص البلوكات (ATTDEF): تعريف خصائص داخل البلوك، تُطلب قيمها عند الإدراج وتظهر في لوحة الخصائص وتُفكَّك بقيمها عند التفجير/التصدير.
-- تحديد بالنافذة (يسار=احتواء كامل، يمين=تقاطع)، شريط حالة بمفاتيح التقاط/شبكة/متعامد/سماكة.
-- لوحات ورقية متعددة (إضافة/إعادة تسمية/تبديل)، وحدات الرسم (UNITS)، حفظ تلقائي كل 30 ثانية مع استعادة.
-- أداء: إخفاء العناصر خارج نافذة العرض للرسومات الكبيرة.
+- شريط حالة بمفاتيح التقاط/شبكة/متعامد/سماكة، لوحات ورقية متعددة (إضافة/إعادة تسمية/تبديل)، وحدات الرسم (UNITS)، حفظ تلقائي كل 30 ثانية مع استعادة.
 - **دعم اللمس للهواتف والأجهزة اللوحية (أندرويد)**: إصبع واحد = رسم/تحديد/سحب نافذة التحديد/سحب المقابض، إصبعان = تكبير بالقرص وتحريك العرض، ضغطة مطوّلة = إنهاء السلسلة (مثل الزر الأيمن)، نقرة مزدوجة بأداة التحديد = ملاءمة الرسم، لوحة طبقات تنزلق فوق الشاشة على الهواتف الصغيرة، أزرار أكبر للمس.
 - **تحرير بالمقابض (GRIPS)**: حدد عنصراً لتظهر مقابض زرقاء — اسحبها للتمدد/التحريك (نهايات الخطوط، رؤوس متعدد الخطوط، مركز ونصف قطر الدائرة/القوس، محور القطع الناقص، مواضع النصوص والبلوكات)، تعمل بالفأرة واللمس، والتراجع يعيد الحركة كاملة.
 - **إدخال ديناميكي (DYN)**: قراءة حية قرب المؤشر للإحداثيات أو المسافة والزاوية أثناء الرسم — F12 أو زر «إدخال» في شريط الحالة.
@@ -21,55 +20,49 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **تتبع قطبي (POLAR)** بزوايا 45 درجة (F10)، **تكبير بنافذة (Z)**، و**تكبير سابق (ZP)** بسجل عروض، عروض 3D جاهزة (علوي/أمامي/جانبي/أيزو: 3DTOP/3DFRONT/3DRIGHT/3DISO).
 - **مط (STRETCH)** للرؤوس داخل نافذة تقاطع، **محاذاة (ALIGN)** بنقطتي مصدر وهدف (تحريك+تدوير+تحجيم).
 - **تصدير التحديد (WBLOCK)**: حدّد عناصر ثم اكتب `WBLOCK` لتصديرها كملف DXF مستقل.
-- استيراد **MLINE** كتقريب (خط مركزي + خطا حدّ بمقياس النمط) قابل للتحرير والتصدير.
 - **تحرير النص بنقرة مزدوجة**: نقرة مزدوجة على أي نص/نص متعدد لفتح تحرير محتواه مباشرة.
-- استيراد **LEADER** كتقريب (خط موجه متعدد النقاط) قابل للتحرير والتصدير.
-- استيراد **الجداول (ACAD_TABLE)** كتقريب (شبكة خطوط + نصوص الخلايا) قابل للتحرير والتصدير.
-- استيراد ورسم **خطوط الإنشاء (XLINE/RAY)** ككيانات أصلية تُصدَّر إلى DXF، وأداة رسم لها (XLINE / RAY)، مع التقاط نقطي على امتداد الخط ومن نقطة الأساس.
+- استيراد **MLINE** كتقريب (خط مركزي + خطا حدّ بمقياس النمط) قابل للتحرير والتصدير، واستيراد **LEADER** و**MULTILEADER** و**الجداول (ACAD_TABLE)** كتقريبات قابلة للتحرير والتصدير.
 - أمر **ID**: انقر أي نقطة لعرض إحداثياتها.
 - **نسخ ولصق داخل الرسم (Ctrl+C / Ctrl+V)**: نسخ التحديد ولصقه بإزاحة ثابتة مع بقاء الجديد محددًا.
-- استيراد **MULTILEADER** كتقريب (خط موجه + نص) قابل للتحرير والتصدير.
-- **أداء**: فهرس مكاني يُسرّع التحديد والتقاط النقاط على الرسومات الكبيرة، مع إخفاء العناصر خارج نافذة العرض.
-- أدوات تعديل: تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة (مستطيلة/دائرية)، إزاحة، تقويس، قص، تمديد، حذف، مطابقة خصائص، تراجع/إعادة، تنظيف (PURGE).
 - بلوكات (إنشاء/إدراج)، **مرفقات خارجية (XREF)** بعرض شبحي ودمج كبلوك، أبعاد (طولي ونصف قطر)، هاشور (مصمت وأنماط) **بالنقر داخل أي منطقة مغلقة** (كشف الحدود تلقائياً بالتعبئة النقطية مثل أوتوكاد) أو بالنقر على متعدد خطوط مغلق، قياس مسافة ومساحة.
 - **بثق 3D** للأشكال المغلقة، مجسّمات جاهزة: **صندوق (BOX)** و**أسطوانة (CYLINDER)** و**كرة (SPHERE)** و**مخروط (CONE)** و**طارة (TORUS)** كأوجه 3DFACE قابلة للتصدير، **استيراد شبكات 3D من DXF** (شبكة أوجه POLYFACE وشبكة مضلعات M×N وكيان MESH تُحوَّل كلها إلى أوجه 3DFACE مع حفظ الإحداثي Z)، عمليات **اتحاد/طرح/تقاطع (UNION/SUBTRACT/INTERSECT)** بين المجسّمات بخوارزمية BSP-CSG، و**عرض ثلاثي الأبعاد مُظلَّل WebGL** مع تحديد المجسّمات بالنقر داخل العرض 3D (مدار بالسحب، تحريك بـ Shift+سحب، تكبير بالعجلة/القرص، إضاءة اتجاهية وإخفاء أسطح)، مع رجوع تلقائي لمعاينة أيزومترية 2D على الأجهزة بلا WebGL.
+- **أداء**: فهرس مكاني يُسرّع التحديد والتقاط النقاط على الرسومات الكبيرة، مع إخفاء العناصر خارج نافذة العرض.
 - طباعة/تصدير PDF بحوار طباعة (مقاس الورقة، الاتجاه، المقياس 1:1 إلى 1:100، أحادي/ألوان).
 - إدارة طبقات: لون، نوع خط، سماكة خط، إظهار/إخفاء، إعادة تسمية.
 - الكيانات المدعومة: خطوط، متعدد خطوط (مع الأقواس/bulges)، دوائر، أقواس، قطوع ناقصة، نصوص (عربية وأجنبية)، MTEXT، نقاط، SOLID/TRACE، 3DFACE، بلوكات INSERT متداخلة مع نصوص ATTRIB، أبعاد DIMENSION (عرض)، هاشور HATCH (مصمت وأنماط خطوط)، خطوط إنشاء XLINE/RAY، الطبقات بألوانها وحالتها.
-- الرسم: خط، متعدد خطوط، مستطيل، دائرة، قوس بثلاث نقاط، نص، بُعد بين نقطتين. التعديل: تحديد، تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة، إزاحة، تقويس، قص، تمديد، حذف، تراجع.
-- سطر أوامر بالعربية والإنجليزية مع إدخال إحداثيات (x,y و @dx,dy و @مسافة<زاوية)، لوحة خصائص، أنواع وسماكات الخطوط، عرض مساحة الورق مع الإطارات، طباعة/PDF.
-- طبقات (إضافة/إعادة تسمية/لون/إظهار)، التقاط نقاط (نهاية/منتصف/مركز)، وضع متعامد F8، شبكة F7، تقريب وإبعاد وملاءمة.
-- الحفظ بصيغة DXF أو كملف مشروع JSON.
-- يعمل أيضاً كملف HTML واحد بدون تثبيت (افتحه في Chrome/Edge).
+- سطر أوامر بالعربية والإنجليزية مع إدخال إحداثيات (x,y و @dx,dy و @مسافة<زاوية)، لوحة خصائص، أنواع وسماكات الخطوط، عرض مساحة الورق مع الإطارات.
+- التقاط نقاط (نهاية/منتصف/مركز)، وضع متعامد F8، شبكة F7، تقريب وإبعاد وملاءمة.
+- الحفظ بصيغة DXF أو كملف مشروع JSON. يعمل أيضاً كملف HTML واحد بدون تثبيت (افتحه في Chrome/Edge).
+
+## Features
 
 - Opens **DXF** (ASCII R12–2018) natively — parser written from scratch.
 - Opens **DWG** (R13–2018) via the bundled GNU LibreDWG `dwg2dxf` converter (exe build).
-- Draw: line, polyline (with arcs), rectangle, regular polygon, circle, arc, ellipse, point, text, **multiline text (MTEXT)**.
-- Modify: move, copy, rotate, mirror, scale, array (rect/polar), offset, fillet, trim, extend, erase, match properties, undo/redo, purge.
-- Blocks (create/insert), **external references (XREF)** with ghost display and bind-to-block, dimensions (aligned + radius), hatch (solid + patterns), distance/area inquiry.
-- **3D extrude** of closed shapes, solid primitives **BOX / CYLINDER / SPHERE / CONE / TORUS** as exportable 3DFACE meshes, **UNION / SUBTRACT / INTERSECT** boolean ops between solids (BSP-CSG), and a **shaded WebGL 3D view** with click-to-select solids inside the 3D view (drag to orbit, Shift+drag to pan, wheel/pinch zoom, directional lighting with hidden-surface removal) with an automatic 2D isometric fallback where WebGL is unavailable.
-- Print/PDF dialog (paper size, orientation, scale 1:1–1:100, mono/color).
-- Layer manager: color, linetype, lineweight, on/off, rename.
-- Entities: LINE, LWPOLYLINE/POLYLINE with bulges, CIRCLE, ARC, ELLIPSE, TEXT/MTEXT, POINT, SOLID/TRACE, 3DFACE, INSERT blocks with ATTRIB, DIMENSION (display), HATCH (solid + line patterns), XLINE/RAY, layers with colors and frozen state.
-- Drawing: line, polyline, rectangle, circle, 3-point arc, text, aligned dimension. Editing: select, move, copy, rotate, mirror, scale, array, offset, fillet, trim, extend, delete, undo.
-- Arabic/English command line with typed coordinates, properties panel, linetypes/lineweights, paper-space view with viewports, print/PDF.
-- Layers, object snaps (endpoint/midpoint/center), ortho (F8), grid (F7), zoom/pan/fit.
+- Draw: line, polyline (with arcs), rectangle, regular polygon, circle, arc, ellipse, point, text, **multiline text (MTEXT)**, tables, leaders (LEADER), construction lines (XLINE/RAY).
+- Modify: window select (left = contained, right = crossing), move, copy, rotate, mirror, scale, array (rect/polar), offset, fillet, trim, extend, erase, match properties, undo/redo, purge.
+- Block and hatch **EXPLODE**, customizable dimension styles (DDIM: text height, arrow size, fractions), text styles (STYLE: font and height), per-entity and per-drawing linetype scale.
+- Block palette for quick insertion with rename/delete (shows insert counts), AutoCAD-like keyboard shortcuts (L, C, A, M, E, T, H, B, I, X, F3, F7, F8, Ctrl+Z/Y/S/O/P/A/C/V).
+- Block attributes (ATTDEF): define attributes inside blocks, prompted on insert, shown in the properties panel, exploded with their values.
+- Status bar with snap/grid/ortho/lineweight toggles, multiple paper layouts (add/rename/switch), drawing units (UNITS), autosave every 30 seconds with restore.
+- **Touch support (Android phones/tablets)**: one finger = draw/pick/window-select/grip drag, two fingers = pinch zoom + pan, long-press = finish chain (right-click equivalent), double-tap with the select tool = zoom fit, slide-over layers panel on small screens, larger touch targets.
 - **Grip editing (GRIPS)**: select an entity and drag its grips to stretch/move (line ends, polyline vertices, circle/arc center+radius, ellipse axis, text/block positions), works with mouse and touch, single undo per drag.
 - **Dynamic input (DYN)**: live heads-up readout of coordinates or distance+angle while drawing — F12 or the status-bar toggle.
 - Advanced editing: **BREAK** at point (line/arc/circle/polyline), **JOIN** connected entities into one polyline, **PEDIT** close/open plus vertex add/remove, **LENGTHEN** to a total length, **DIVIDE**/**MEASURE** with points or blocks along an entity (blocks aligned to the path direction), **CHAMFER** between two lines with one or two distances (D=…), **FIND** replace across texts and attributes, **QSELECT** by type and layer, **LIST** entity data, **REVOLVE** a profile into a 3D solid.
 - **Polar tracking** (45° steps, F10), **zoom window (Z)** and **zoom previous (ZP)** with view history, 3D view presets (3DTOP/3DFRONT/3DRIGHT/3DISO).
 - **STRETCH** vertices inside a crossing window, **ALIGN** by two source/target point pairs (move+rotate+scale).
-- MULTILEADER entities import as an editable approximation (leader polyline + text).
-- **In-drawing copy/paste (Ctrl+C / Ctrl+V)**: copy the selection and paste it with a fixed offset, keeping the new entities selected.
-- LEADER imports as a polyline approximation and exports as a plain polyline.
-- **ACAD_TABLE** imports as an approximation (grid lines + cell texts) and exports as plain entities.
-- **XLINE/RAY** construction lines import as native entities, export back to DXF, have a drawing tool (XLINE / RAY), and support nearest-point and base-point snaps.
-- **ID** command: click any point to read its coordinates.
 - **WBLOCK**: select entities, then type `WBLOCK` to export them as a standalone DXF file.
 - **Double-click text edit**: double-click any text/mtext entity to edit its contents in place.
-- MLINE imports as an approximation (centerline + two offset lines at the style scale) and is exported as plain polylines.
+- **MLINE** imports as an editable approximation (centerline + two offset lines at the style scale); **LEADER**, **MULTILEADER** and **ACAD_TABLE** import as editable approximations and export as plain entities.
+- **ID** command: click any point to read its coordinates.
+- **In-drawing copy/paste (Ctrl+C / Ctrl+V)**: copy the selection and paste it with a fixed offset, keeping the new entities selected.
+- Blocks (create/insert), **external references (XREF)** with ghost display and bind-to-block, dimensions (aligned + radius), hatch (solid + patterns) **by picking inside any closed region** (automatic boundary detection by raster flood-fill, like AutoCAD) or by picking a closed polyline, distance/area inquiry.
+- **3D extrude** of closed shapes, solid primitives **BOX / CYLINDER / SPHERE / CONE / TORUS** as exportable 3DFACE meshes, **3D mesh import from DXF** (polyface meshes, M×N polygon meshes and MESH entities all convert to 3DFACE with Z preserved), **UNION / SUBTRACT / INTERSECT** boolean ops between solids (BSP-CSG), and a **shaded WebGL 3D view** with click-to-select solids inside the 3D view (drag to orbit, Shift+drag to pan, wheel/pinch zoom, directional lighting with hidden-surface removal) with an automatic 2D isometric fallback where WebGL is unavailable.
 - **Performance**: spatial index speeds up picking and snapping on large drawings, plus viewport culling.
-- **Touch support (Android phones/tablets)**: one finger = draw/pick/window-select drag, two fingers = pinch zoom + pan, long-press = finish chain (right-click equivalent), double-tap with the select tool = zoom fit, slide-over layers panel on small screens, larger touch targets.
+- Print/PDF dialog (paper size, orientation, scale 1:1–1:100, mono/color).
+- Layer manager: color, linetype, lineweight, on/off, rename.
+- Entities: LINE, LWPOLYLINE/POLYLINE with bulges, CIRCLE, ARC, ELLIPSE, TEXT/MTEXT, POINT, SOLID/TRACE, 3DFACE, INSERT blocks with ATTRIB, DIMENSION (display), HATCH (solid + line patterns), XLINE/RAY, layers with colors and frozen state.
+- Arabic/English command line with typed coordinates (x,y, @dx,dy, @dist<angle), properties panel, linetypes/lineweights, paper-space view with viewports.
+- Object snaps (endpoint/midpoint/center), ortho (F8), grid (F7), zoom/pan/fit.
 - Saves DXF and project JSON. Also runs as a single HTML file, no install needed.
 
 ## لقطات شاشة | Screenshots
@@ -77,27 +70,33 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 ![هاشور بالنقر داخل منطقة مغلقة — Hatch by interior pick](screenshots/hatch-interior-pick.png)
 
 هاشور بنمط ANSI31 داخل مستطيل وهاشور مصمت داخل دائرة، كلاهما بالنقر داخل المنطقة.
+ANSI31 pattern hatch inside a rectangle and solid hatch inside a circle, both found by picking an interior point.
 
 ![عرض 3D مظلل لشبكة مستوردة — Shaded 3D view of an imported mesh](screenshots/3d-mesh-view.png)
 
 صندوق مستورد كشبكة أوجه (POLYFACE) من ملف DXF، معروض في العرض ثلاثي الأبعاد المظلَّل.
+A box imported as a polyface mesh (POLYFACE) from a DXF file, shown in the shaded 3D view.
 
-## الحدود المعروفة (بصراحة) | Honest limits
+## الحدود المعروفة (بصراحة)
 
 - ملفات DWG الحديثة جداً (إصدار 2023 وما بعده) قد لا تُفتح — حدود مكتبة LibreDWG نفسها.
 - تصدير **DWG** (بإصدارات R2000 إلى R2018) متوفّر في نسخة exe عبر أداة `dxf2dwg` من LibreDWG — **تجريبي**: البلوكات تُفكَّك إلى عناصر عادية، والهاشور ذو الحدود المنحنية يُحوَّل إلى مقاطع مستقيمة دقيقة، والإصدارات الأحدث من R2000 أقل اختباراً في LibreDWG نفسها، ولا تُصدَّر أنواع العناصر المتخطّاة أصلاً. R2000 هو الأكثر توافقاً.
 - المرفقات الخارجية تُحفظ في ملف المشروع فقط؛ في DXF تُدمج أولاً بزر «دمج». المرفقات لا تُصدَّر إلى DWG.
+- اللوحات الورقية المتعددة تُحفظ في ملف المشروع؛ تصدير DXF يكتب اللوحة النشطة فقط.
 - عرض 3D مُظلَّل WebGL (أو إيزومتري احتياطي) — التحرير الهندسي يتم في العرض العلوي ثنائي الأبعاد؛ في العرض 3D يمكن تحديد المجسّمات بالنقر (وحذفها بـ Del) فقط، ولا تُرسم النصوص فيه.
 - نصف قطر المحور الثاني للقطع الناقص يُقدَّر من نقطة ثالثة (مسافة عمودية عن المحور الأول).
 - كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وACAD_TABLE يُستورد كتقريب (شبكة خطوط + نصوص الخلايا) ويُصدَّر كعناصر عادية، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، و**كشف حدود الهاشور بالنقر الداخلي يعمل داخل نافذة العرض المرئية فقط** (قرّب العرض حتى تظهر المنطقة كاملة) ويتجاهل النصوص كجزر، و**شبكات 3D المستوردة تُصدَّر كأوجه 3DFACE منفصلة** (لا تُعاد كتابتها ككيان MESH)، ومتعدد الخطوط ثلاثي الأبعاد (3D POLYLINE) يُسطَّح إلى 2D عند الاستيراد، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
-- Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported.
-- XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
-- MULTILEADER imports as a polyline+text approximation and is not written back as MULTILEADER.
-- The 3D view (shaded WebGL, or a 2D isometric fallback) supports click-to-select solids (and Del to delete); geometry editing happens in the 2D top view. Texts are not drawn in the 3D view.
-- Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
-- Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, MULTILEADER, LIGHT, paper-space VIEWPORTs; ACAD_TABLE imports as a grid+texts approximation and exports as plain entities; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
-
 - DIVIDE/MEASURE ببلوك يدرج البلوك بمقياسه الأصلي مع تدويره باتجاه المسار.
+
+## Honest limits
+
+- Very new DWG (2023+) may not convert (LibreDWG limits).
+- **DWG export** (R2000–R2018) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, versions newer than R2000 are less tested in LibreDWG itself, and skipped entity types are not exported. R2000 is the most compatible.
+- XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
+- Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
+- The 3D view (shaded WebGL, or a 2D isometric fallback) supports click-to-select solids (and Del to delete); geometry editing happens in the 2D top view. Texts are not drawn in the 3D view.
+- Ellipse minor radius is approximated from a third pick point (perpendicular distance to the major axis).
+- Partially displayed or skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, LIGHT, paper-space VIEWPORTs; MULTILEADER imports as a polyline+text approximation and is not written back as MULTILEADER; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; ACAD_TABLE imports as a grid+texts approximation and exports as plain entities; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; **hatch boundary detection by interior pick works within the visible view only** (zoom so the whole region is on screen) and ignores texts as islands; **imported 3D meshes export as individual 3DFACE** (not re-written as MESH); 3D polylines are flattened to 2D on import; dimensions are displayed as stored and do not update when geometry is edited.
 - DIVIDE/MEASURE with a block inserts it at its original scale, rotated to the path direction.
 
 ### حدود اللمس على الهاتف | Touch limits (honest)
