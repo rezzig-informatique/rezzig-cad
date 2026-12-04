@@ -3,13 +3,6 @@
 برنامج رسم هندسي ثنائي الأبعاد (2D CAD) مجاني ومفتوح المصدر، بواجهة عربية، يعمل على ويندوز.
 A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
-## لقطات / Screenshots
-
-| | |
-|---|---|
-| ![RezzigCAD v0.22 — 3D WebGL](docs/screenshots/app-v0.22.0.png) | ![RezzigCAD على ويندوز / on Windows](docs/screenshots/desktop.png) |
-| ![شريط الأدوات العربي / Arabic toolbar](docs/screenshots/tools.png) | ![المقابض الزرقاء للتعديل / Blue grips editing](docs/screenshots/grips.png) |
-
 ## المميزات | Features
 
 - فتح ملفات **DXF** (كل الإصدارات ASCII من R12 إلى 2018) مباشرة — قارئ مكتوب من الصفر.
@@ -38,8 +31,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - استيراد **MULTILEADER** كتقريب (خط موجه + نص) قابل للتحرير والتصدير.
 - **أداء**: فهرس مكاني يُسرّع التحديد والتقاط النقاط على الرسومات الكبيرة، مع إخفاء العناصر خارج نافذة العرض.
 - أدوات تعديل: تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة (مستطيلة/دائرية)، إزاحة، تقويس، قص، تمديد، حذف، مطابقة خصائص، تراجع/إعادة، تنظيف (PURGE).
-- بلوكات (إنشاء/إدراج)، **مرفقات خارجية (XREF)** بعرض شبحي ودمج كبلوك، أبعاد (طولي ونصف قطر)، هاشور (مصمت وأنماط)، قياس مسافة ومساحة.
-- **بثق 3D** للأشكال المغلقة، مجسّمات جاهزة: **صندوق (BOX)** و**أسطوانة (CYLINDER)** و**كرة (SPHERE)** و**مخروط (CONE)** و**طارة (TORUS)** كأوجه 3DFACE قابلة للتصدير، عمليات **اتحاد/طرح/تقاطع (UNION/SUBTRACT/INTERSECT)** بين المجسّمات بخوارزمية BSP-CSG، و**عرض ثلاثي الأبعاد مُظلَّل WebGL** مع تحديد المجسّمات بالنقر داخل العرض 3D (مدار بالسحب، تحريك بـ Shift+سحب، تكبير بالعجلة/القرص، إضاءة اتجاهية وإخفاء أسطح)، مع رجوع تلقائي لمعاينة أيزومترية 2D على الأجهزة بلا WebGL.
+- بلوكات (إنشاء/إدراج)، **مرفقات خارجية (XREF)** بعرض شبحي ودمج كبلوك، أبعاد (طولي ونصف قطر)، هاشور (مصمت وأنماط) **بالنقر داخل أي منطقة مغلقة** (كشف الحدود تلقائياً بالتعبئة النقطية مثل أوتوكاد) أو بالنقر على متعدد خطوط مغلق، قياس مسافة ومساحة.
+- **بثق 3D** للأشكال المغلقة، مجسّمات جاهزة: **صندوق (BOX)** و**أسطوانة (CYLINDER)** و**كرة (SPHERE)** و**مخروط (CONE)** و**طارة (TORUS)** كأوجه 3DFACE قابلة للتصدير، **استيراد شبكات 3D من DXF** (شبكة أوجه POLYFACE وشبكة مضلعات M×N وكيان MESH تُحوَّل كلها إلى أوجه 3DFACE مع حفظ الإحداثي Z)، عمليات **اتحاد/طرح/تقاطع (UNION/SUBTRACT/INTERSECT)** بين المجسّمات بخوارزمية BSP-CSG، و**عرض ثلاثي الأبعاد مُظلَّل WebGL** مع تحديد المجسّمات بالنقر داخل العرض 3D (مدار بالسحب، تحريك بـ Shift+سحب، تكبير بالعجلة/القرص، إضاءة اتجاهية وإخفاء أسطح)، مع رجوع تلقائي لمعاينة أيزومترية 2D على الأجهزة بلا WebGL.
 - طباعة/تصدير PDF بحوار طباعة (مقاس الورقة، الاتجاه، المقياس 1:1 إلى 1:100، أحادي/ألوان).
 - إدارة طبقات: لون، نوع خط، سماكة خط، إظهار/إخفاء، إعادة تسمية.
 - الكيانات المدعومة: خطوط، متعدد خطوط (مع الأقواس/bulges)، دوائر، أقواس، قطوع ناقصة، نصوص (عربية وأجنبية)، MTEXT، نقاط، SOLID/TRACE، 3DFACE، بلوكات INSERT متداخلة مع نصوص ATTRIB، أبعاد DIMENSION (عرض)، هاشور HATCH (مصمت وأنماط خطوط)، خطوط إنشاء XLINE/RAY، الطبقات بألوانها وحالتها.
@@ -79,6 +72,16 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **Touch support (Android phones/tablets)**: one finger = draw/pick/window-select drag, two fingers = pinch zoom + pan, long-press = finish chain (right-click equivalent), double-tap with the select tool = zoom fit, slide-over layers panel on small screens, larger touch targets.
 - Saves DXF and project JSON. Also runs as a single HTML file, no install needed.
 
+## لقطات شاشة | Screenshots
+
+![هاشور بالنقر داخل منطقة مغلقة — Hatch by interior pick](screenshots/hatch-interior-pick.png)
+
+هاشور بنمط ANSI31 داخل مستطيل وهاشور مصمت داخل دائرة، كلاهما بالنقر داخل المنطقة.
+
+![عرض 3D مظلل لشبكة مستوردة — Shaded 3D view of an imported mesh](screenshots/3d-mesh-view.png)
+
+صندوق مستورد كشبكة أوجه (POLYFACE) من ملف DXF، معروض في العرض ثلاثي الأبعاد المظلَّل.
+
 ## الحدود المعروفة (بصراحة) | Honest limits
 
 - ملفات DWG الحديثة جداً (إصدار 2023 وما بعده) قد لا تُفتح — حدود مكتبة LibreDWG نفسها.
@@ -86,7 +89,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - المرفقات الخارجية تُحفظ في ملف المشروع فقط؛ في DXF تُدمج أولاً بزر «دمج». المرفقات لا تُصدَّر إلى DWG.
 - عرض 3D مُظلَّل WebGL (أو إيزومتري احتياطي) — التحرير الهندسي يتم في العرض العلوي ثنائي الأبعاد؛ في العرض 3D يمكن تحديد المجسّمات بالنقر (وحذفها بـ Del) فقط، ولا تُرسم النصوص فيه.
 - نصف قطر المحور الثاني للقطع الناقص يُقدَّر من نقطة ثالثة (مسافة عمودية عن المحور الأول).
-- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وACAD_TABLE يُستورد كتقريب (شبكة خطوط + نصوص الخلايا) ويُصدَّر كعناصر عادية، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
+- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وACAD_TABLE يُستورد كتقريب (شبكة خطوط + نصوص الخلايا) ويُصدَّر كعناصر عادية، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، و**كشف حدود الهاشور بالنقر الداخلي يعمل داخل نافذة العرض المرئية فقط** (قرّب العرض حتى تظهر المنطقة كاملة) ويتجاهل النصوص كجزر، و**شبكات 3D المستوردة تُصدَّر كأوجه 3DFACE منفصلة** (لا تُعاد كتابتها ككيان MESH)، ومتعدد الخطوط ثلاثي الأبعاد (3D POLYLINE) يُسطَّح إلى 2D عند الاستيراد، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
 - Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported.
 - XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
 - MULTILEADER imports as a polyline+text approximation and is not written back as MULTILEADER.
