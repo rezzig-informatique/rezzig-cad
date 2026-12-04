@@ -106,6 +106,31 @@ window.addEventListener('load', function(){
     if (Math.abs(ang - 45) > 1e-6) throw new Error('polar ang '+ang);
     window.__setPolar(false);
   });
+  t('stretch moves windowed vertices', function(){
+    window.__setTool('select');
+    doc.entities.push({type:'line',layer:'0',x1:0,y1:0,x2:10,y2:0});
+    window.__setTool('stretch');
+    window.__doClick([-1,-1]); window.__doClick([11,1]);
+    window.__doClick([0,0]); window.__doClick([0,5]);
+    var e2 = doc.entities[doc.entities.length-1];
+    if (e2.y1 !== 5 || e2.y2 !== 5) throw new Error('stretch '+JSON.stringify([e2.y1,e2.y2]));
+  });
+  t('align moves selected', function(){
+    window.__setTool('select');
+    doc.entities.push({type:'line',layer:'0',x1:100,y1:100,x2:110,y2:100});
+    window.__doClick([105,100]);
+    window.__setTool('align');
+    window.__doClick([100,100]); window.__doClick([200,200]); window.__doClick([110,100]); window.__doClick([220,200]);
+    var e3 = doc.entities[doc.entities.length-1];
+    if (Math.abs(e3.x1-200)>1e-6 || Math.abs(e3.y1-200)>1e-6 || Math.abs(e3.x2-220)>1e-6 || Math.abs(e3.y2-200)>1e-6) throw new Error('align '+JSON.stringify([e3.x1,e3.y1,e3.x2,e3.y2]));
+  });
+  t('mleader import approx', function(){
+    var txt = '0\nSECTION\n2\nENTITIES\n0\nMULTILEADER\n5\nA1\n100\nAcDbEntity\n8\n0\n100\nAcDbMLeader\n270\n2\n300\nCONTEXT_DATA{\n40\n1.0\n10\n100.0\n20\n50.0\n30\n0.0\n140\n4.0\n304\nملاحظة\n301\n}\n302\nLEADER{\n290\n1\n305\nLEADER_LINE{\n10\n80.0\n20\n40.0\n10\n90.0\n20\n45.0\n306\n}\n303\n}\n0\nENDSEC\n0\nEOF\n';
+    var d2 = DXF.parse(txt);
+    var pls = d2.entities.filter(function(e){return e.type==='polyline';});
+    var txs = d2.entities.filter(function(e){return e.type==='text';});
+    if (pls.length !== 1 || txs.length !== 1 || txs[0].str !== 'ملاحظة' || pls[0].points.length !== 3) throw new Error('mleader');
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });
