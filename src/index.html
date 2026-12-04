@@ -108,6 +108,9 @@
     <button data-tool="fillet" title="تقويس زاوية بين خطين">تقويس</button>
     <button data-tool="trim" title="قص عنصر عند حد">قص</button>
     <button data-tool="extend" title="تمديد عنصر إلى حد">تمديد</button>
+    <button data-tool="breakat" title="كسر عنصر عند نقطة">كسر</button>
+    <button data-tool="join" title="دمج العناصر المتصلة">دمج</button>
+    <button data-tool="peditclose" title="إغلاق/فتح متعدد خطوط">إغلاق</button>
     <button data-tool="erase" title="E">حذف</button>
     <span class="sep"></span>
     <button data-tool="line" title="L">خط</button>
@@ -128,6 +131,7 @@
     <button data-tool="dist" title="قياس مسافة">قياس</button>
     <button data-tool="area" title="قياس مساحة">مساحة</button>
     <button data-tool="extrude" title="بثق شكل مغلق إلى مجسّم 3D">بثق</button>
+    <button data-tool="revolve" title="استدارة شكل جانبي حول محور (مجسّم 3D)">استدارة</button>
     <button data-tool="matchprop" title="مطابقة خصائص عنصر آخر">مطابقة</button>
     <button data-tool="leader" title="خط موجه مع سهم ونص">موجه</button>
     <button data-tool="table" title="جدول">جدول</button>
@@ -140,6 +144,7 @@
     <button id="btn-zin">+</button>
     <button id="btn-zout">−</button>
     <button id="btn-fit" title="ملاءمة الرسم للشاشة">ملاءمة</button>
+    <button data-tool="zoomwin" title="تكبير بنافذة (Z)">ز.نافذة</button>
     <button id="btn-undo" title="Ctrl+Z">تراجع</button>
     <button id="btn-print" title="طباعة / تصدير PDF">طباعة</button>
     <button id="btn-3d" title="عرض ثلاثي الأبعاد (للمعاينة فقط)">3D</button>
@@ -183,6 +188,8 @@
       <button data-st="grid" class="st-btn">شبكة</button>
       <button data-st="ortho" class="st-btn">متعامد</button>
       <button data-st="lwt" class="st-btn">سماكة</button>
+      <button data-st="dyn" class="st-btn active">إدخال</button>
+      <button data-st="polar" class="st-btn active">قطبي</button>
     </span>
   </div>
 </div>
