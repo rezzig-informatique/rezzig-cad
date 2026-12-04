@@ -1,3 +1,5 @@
+const path=require('path');
+const os=require('os');
 // Node test for dxf.js parser/writer roundtrip.
 const DXF = require('../src/dxf.js');
 const fs = require('fs');
@@ -734,6 +736,52 @@ check('XLINE/RAY write+parse roundtrip', (() => {
   return !!xl && Math.abs(xl.dx - 1) < 1e-6 && Math.abs(xl.dy) < 1e-6 && !!ry && Math.abs(ry.dy - 1) < 1e-6;
 })());
 
-fs.writeFileSync(require('os').tmpdir() + '/rezzig-sample-test.dxf', sample);
+/* ---- 3D line z roundtrip ---- */
+(function(){
+  const zl = '0\nSECTION\n2\nENTITIES\n0\nLINE\n8\n0\n10\n1\n20\n2\n30\n3\n11\n4\n21\n5\n31\n6\n0\nENDSEC\n0\nEOF\n';
+  const dz = DXF.parse(zl);
+  const le = dz.entities[0];
+  check('LINE z parsed', le && le.type === 'line' && le.z1 === 3 && le.z2 === 6);
+  const dw = DXF.parse(DXF.write(dz));
+  const le2 = dw.entities[0];
+  check('LINE z roundtrip', le2 && le2.z1 === 3 && le2.z2 === 6 && le2.x1 === 1 && le2.y2 === 5);
+})();
+
+/* ---- 3D mesh import: polyface mesh, polygon mesh, subdivision MESH ---- */
+(function(){
+  /* polyface box: 8 vertices, 6 face records */
+  const pf = ['0','SECTION','2','ENTITIES','0','POLYLINE','8','0','70','64','71','8','72','6'];
+  const vc = [[0,0,0],[10,0,0],[10,10,0],[0,10,0],[0,0,10],[10,0,10],[10,10,10],[0,10,10]];
+  vc.forEach(v => pf.push('0','VERTEX','8','0','70','192','10',String(v[0]),'20',String(v[1]),'30',String(v[2])));
+  const fr = [[1,2,3,4],[5,8,7,6],[1,5,6,2],[2,6,7,3],[3,7,8,4],[5,1,4,8]];
+  fr.forEach(f => pf.push('0','VERTEX','8','0','70','128','71',String(f[0]),'72',String(f[1]),'73',String(f[2]),'74',String(f[3])));
+  pf.push('0','SEQEND','0','ENDSEC','0','EOF');
+  const d1 = DXF.parse(pf.join('\n'));
+  const pfFaces = d1.entities.filter(e => e.type === 'face');
+  check('polyface mesh -> 6 faces', pfFaces.length === 6);
+  check('polyface z preserved', pfFaces.length === 6 && pfFaces[1].pts.some(p => p[2] === 10));
+  /* write -> parse roundtrip produces same face count */
+  const w1 = DXF.write(d1), d2 = DXF.parse(w1);
+  check('polyface roundtrip 6 faces', d2.entities.filter(e => e.type === 'face').length === 6);
+  /* polygon mesh 3 x 3 */
+  const pm = ['0','SECTION','2','ENTITIES','0','POLYLINE','8','0','70','16','71','3','72','3'];
+  for (let m = 0; m < 3; m++) for (let n = 0; n < 3; n++) pm.push('0','VERTEX','8','0','70','64','10',String(m * 5),'20',String(n * 5),'30',String((m + n) * 2));
+  pm.push('0','SEQEND','0','ENDSEC','0','EOF');
+  const d3 = DXF.parse(pm.join('\n'));
+  const pmFaces = d3.entities.filter(e => e.type === 'face');
+  check('polygon mesh 3x3 -> 4 quad faces', pmFaces.length === 4 && pmFaces[0].pts.length === 4);
+  check('polygon mesh z preserved', pmFaces.length === 4 && pmFaces[3].pts.some(p => p[2] === 8));
+  /* subdivision MESH: one quad + one pentagon */
+  const ms = ['0','SECTION','2','ENTITIES','0','MESH','8','0','71','0','91','5',
+    '10','0','20','0','30','0', '10','10','20','0','30','0', '10','10','20','10','30','0', '10','0','20','10','30','0', '10','5','20','15','30','5',
+    '92','11','90','4','90','0','90','1','90','2','90','3','90','5','90','0','90','1','90','2','90','3','90','4',
+    '0','ENDSEC','0','EOF'];
+  const d4 = DXF.parse(ms.join('\n'));
+  const mFaces = d4.entities.filter(e => e.type === 'face');
+  check('MESH quad + pentagon -> 1 quad + 3 tris', mFaces.length === 4 && mFaces[0].pts.length === 4 && mFaces[1].pts.length === 3);
+  check('MESH z preserved', mFaces.length === 4 && mFaces[3].pts.some(p => p[2] === 5));
+})();
+
+fs.writeFileSync(require('path').join(os.tmpdir(),'rezzig-sample-test.dxf'), sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);
