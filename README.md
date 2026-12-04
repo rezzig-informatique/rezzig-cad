@@ -14,6 +14,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - تحديد بالنافذة (يسار=احتواء كامل، يمين=تقاطع)، شريط حالة بمفاتيح التقاط/شبكة/متعامد/سماكة.
 - لوحات ورقية متعددة (إضافة/إعادة تسمية/تبديل)، وحدات الرسم (UNITS)، حفظ تلقائي كل 30 ثانية مع استعادة.
 - أداء: إخفاء العناصر خارج نافذة العرض للرسومات الكبيرة.
+- **دعم اللمس للهواتف والأجهزة اللوحية (أندرويد)**: إصبع واحد = رسم/تحديد/سحب نافذة التحديد، إصبعان = تكبير بالقرص وتحريك العرض، ضغطة مطوّلة = إنهاء السلسلة (مثل الزر الأيمن)، نقرة مزدوجة بأداة التحديد = ملاءمة الرسم، لوحة طبقات تنزلق فوق الشاشة على الهواتف الصغيرة، أزرار أكبر للمس.
 - أدوات تعديل: تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة (مستطيلة/دائرية)، إزاحة، تقويس، قص، تمديد، حذف، مطابقة خصائص، تراجع/إعادة، تنظيف (PURGE).
 - بلوكات (إنشاء/إدراج)، **مرفقات خارجية (XREF)** بعرض شبحي ودمج كبلوك، أبعاد (طولي ونصف قطر)، هاشور (مصمت وأنماط)، قياس مسافة ومساحة.
 - **بثق 3D** للأشكال المغلقة + **معاينة ثلاثية الأبعاد** أيزومترية.
@@ -38,6 +39,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - Drawing: line, polyline, rectangle, circle, 3-point arc, text, aligned dimension. Editing: select, move, copy, rotate, mirror, scale, array, offset, fillet, trim, extend, delete, undo.
 - Arabic/English command line with typed coordinates, properties panel, linetypes/lineweights, paper-space view with viewports, print/PDF.
 - Layers, object snaps (endpoint/midpoint/center), ortho (F8), grid (F7), zoom/pan/fit.
+- **Touch support (Android phones/tablets)**: one finger = draw/pick/window-select drag, two fingers = pinch zoom + pan, long-press = finish chain (right-click equivalent), double-tap with the select tool = zoom fit, slide-over layers panel on small screens, larger touch targets.
 - Saves DXF and project JSON. Also runs as a single HTML file, no install needed.
 
 ## الحدود المعروفة (بصراحة) | Honest limits
@@ -53,6 +55,20 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - The 3D view is an orbitable preview; editing happens in the 2D top view.
 - Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
 - Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, MLINE, LIGHT, paper-space VIEWPORTs; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
+
+### حدود اللمس على الهاتف | Touch limits (honest)
+
+- لا توجد معاينة التقاط/مرور مثل الفأرة قبل اللمس — التقاط النقاط يعمل عند اللمسة نفسها، لكن الدقة بإصبع أقل من الفأرة (يفضّل قلم أو تفعيل الشبكة/المتعامد).
+- النقرة المزدوجة للملاءمة تعمل فقط مع أداة التحديد.
+- عرض 3D يكبَّر بالقرص ويدور بإصبع واحد؛ لا توجد إيماءة إمالة بإصبعين.
+- لا حساسية لضغط القلم، ولا قوائم سياق بالزر الأيمن (الضغطة المطوّلة تنهي السلسلة فقط).
+- No hover/snap preview before touch (snapping applies at the tap point itself); finger precision is lower than a mouse, so use grid/ortho or a stylus for fine work.
+- Double-tap-to-fit works only with the select tool; 3D view pinches to zoom and orbits with one finger (no two-finger tilt); no stylus pressure and no right-click menus (long-press finishes the chain only).
+
+## أندرويد | Android
+
+- نسخة أندرويد (APK) للهواتف والأجهزة اللوحية تُبنى في GitHub Actions بتغليف ملف `dist/rezzig-cad.html` نفسه في WebView — نفس البرنامج بدعم اللمس أعلاه.
+- The Android APK (phones/tablets) is built in CI by packaging the same touch-ready `dist/rezzig-cad.html` in a WebView.
 
 ## ويندوز 7 / 10 / 11 | Windows versions
 

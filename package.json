@@ -1,6 +1,6 @@
 {
   "name": "rezzig-cad",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "RezzigCAD - free 2D CAD for Windows with Arabic UI. Opens DXF natively and DWG via bundled GNU LibreDWG converter.",
   "main": "main.js",
   "license": "GPL-3.0-only",
