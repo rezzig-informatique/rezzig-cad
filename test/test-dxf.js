@@ -500,6 +500,102 @@ check('ltscale roundtrip', (() => {
   return !!l && Math.abs((l.ltscale || 0) - 2) < 1e-9;
 })());
 
+// mline expands to center + two offset polylines
+const msample = `0
+SECTION
+2
+ENTITIES
+0
+MLINE
+5
+B1
+100
+AcDbEntity
+8
+0
+100
+AcDbMline
+2
+STANDARD
+40
+20.0
+70
+0
+71
+0
+72
+2
+10
+0.0
+20
+0.0
+10
+100.0
+20
+0.0
+0
+ENDSEC
+0
+EOF
+`;
+const mres = DXF.parse(msample);
+check('MLINE expands to 3 polylines (center + 2 offsets)', (() => {
+  const pls = mres.entities.filter(e => e.type === 'polyline');
+  if (pls.length !== 3) return false;
+  const ys = pls.map(p => p.points[0][1]).sort((a, b) => a - b);
+  return Math.abs(ys[0] + 10) < 1e-9 && Math.abs(ys[1]) < 1e-9 && Math.abs(ys[2] - 10) < 1e-9;
+})());
+check('MLINE counted as approximation', !!mres.skipped['MLINE(تقريبي)']);
+
+// LEADER imports as a polyline approximation
+const lsample = `0
+SECTION
+2
+ENTITIES
+0
+LEADER
+5
+C1
+100
+AcDbEntity
+8
+0
+100
+AcDbLeader
+3
+Standard
+70
+1
+40
+2.5
+41
+2.5
+76
+3
+10
+0.0
+20
+0.0
+10
+10.0
+20
+5.0
+10
+20.0
+20
+5.0
+0
+ENDSEC
+0
+EOF
+`;
+const lres = DXF.parse(lsample);
+check('LEADER imports as polyline approximation', (() => {
+  const pl = lres.entities.find(e => e.type === 'polyline');
+  return !!pl && pl.points.length === 3 && Math.abs(pl.points[1][0] - 10) < 1e-9;
+})());
+check('LEADER counted as approximation', !!lres.skipped['LEADER(تقريبي)']);
+
 fs.writeFileSync('/tmp/rezzig-sample-test.dxf', sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);

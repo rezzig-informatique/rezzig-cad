@@ -131,6 +131,55 @@ window.addEventListener('load', function(){
     var txs = d2.entities.filter(function(e){return e.type==='text';});
     if (pls.length !== 1 || txs.length !== 1 || txs[0].str !== 'ملاحظة' || pls[0].points.length !== 3) throw new Error('mleader');
   });
+  /* ---- v0.11 tests ---- */
+  t('dblclick edits text', function(){
+    doc.entities.push({type:'text',layer:'0',x:100000,y:100000,h:5,str:'OLD'});
+    var idx = doc.entities.length - 1;
+    var v = window.__getView();
+    var r = canvas.getBoundingClientRect();
+    var sx = 100000 * v.scale + v.ox, sy = -100000 * v.scale + v.oy;
+    var op = window.prompt;
+    window.prompt = function(){ return 'NEW'; };
+    canvas.dispatchEvent(new MouseEvent('dblclick', {clientX: r.left + sx, clientY: r.top + sy, bubbles: true}));
+    window.prompt = op;
+    if (doc.entities[idx].str !== 'NEW') throw new Error('str=' + doc.entities[idx].str);
+  });
+  t('wblock exports selection', function(){
+    window.dispatchEvent(new KeyboardEvent('keydown', {ctrlKey: true, key: 'a'}));
+    if (window.__getSel() === 0) throw new Error('nothing selected');
+    window.__execCommand('wblock');
+  });
+  /* ---- v0.12 tests ---- */
+  t('clipboard copy/paste', function(){
+    doc.entities.push({type:'line',layer:'0',x1:0,y1:0,x2:7,y2:0});
+    window.dispatchEvent(new KeyboardEvent('keydown', {ctrlKey: true, key: 'a'}));
+    var n0 = doc.entities.length;
+    window.dispatchEvent(new KeyboardEvent('keydown', {ctrlKey: true, key: 'c'}));
+    window.dispatchEvent(new KeyboardEvent('keydown', {ctrlKey: true, key: 'v'}));
+    if (doc.entities.length !== n0 * 2) throw new Error('paste count ' + doc.entities.length + ' vs ' + n0 * 2);
+    var p = doc.entities[doc.entities.length - 1];
+    if (p.type !== 'line' || p.x1 !== 10 || p.y1 !== 10 || p.x2 !== 17) throw new Error('paste offset ' + JSON.stringify([p.x1, p.y1, p.x2]));
+  });
+  t('block rename via doc API', function(){
+    var names = Object.keys(doc.blocks || {});
+    if (!names.length) throw new Error('no blocks in demo');
+    var bn = names[0];
+    doc.blocks['__renamed__'] = doc.blocks[bn];
+    doc.blocks['__renamed__'].name = '__renamed__';
+    delete doc.blocks[bn];
+    doc.entities.forEach(function(e){ if (e.type === 'insert' && e.name === bn) e.name = '__renamed__'; });
+    if (!doc.blocks['__renamed__']) throw new Error('rename failed');
+    doc.blocks[bn] = doc.blocks['__renamed__'];
+    doc.blocks[bn].name = bn;
+    delete doc.blocks['__renamed__'];
+    doc.entities.forEach(function(e){ if (e.type === 'insert' && e.name === '__renamed__') e.name = bn; });
+  });
+  t('LEADER import approx', function(){
+    var txt = '0\nSECTION\n2\nENTITIES\n0\nLEADER\n5\nC1\n100\nAcDbEntity\n8\n0\n100\nAcDbLeader\n70\n1\n76\n3\n10\n0.0\n20\n0.0\n10\n10.0\n20\n5.0\n10\n20.0\n20\n5.0\n0\nENDSEC\n0\nEOF\n';
+    var d2 = DXF.parse(txt);
+    var pl = d2.entities.find(function(e){ return e.type === 'polyline'; });
+    if (!pl || pl.points.length !== 3) throw new Error('leader parse');
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });
