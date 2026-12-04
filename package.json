@@ -1,0 +1,47 @@
+{
+  "name": "rezzig-cad",
+  "version": "0.3.0",
+  "description": "RezzigCAD - free 2D CAD for Windows with Arabic UI. Opens DXF natively and DWG via bundled GNU LibreDWG converter.",
+  "main": "main.js",
+  "license": "GPL-3.0-only",
+  "author": "Rezzig Informatique",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/test-dxf.js",
+    "build:html": "python3 build-html.py",
+    "dist": "electron-builder --win portable",
+    "dist:win7": "electron-builder --win portable -c.win.artifactName=RezzigCAD-${version}-win7-x64.exe",
+    "dist:win10": "electron-builder --win portable -c.win.artifactName=RezzigCAD-${version}-win10-11-x64.exe"
+  },
+  "devDependencies": {
+    "electron": "^22.3.27",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.rezzig.cad",
+    "productName": "RezzigCAD",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "RezzigCAD-${version}-portable.exe"
+    }
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

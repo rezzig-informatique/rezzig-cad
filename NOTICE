@@ -1,0 +1,26 @@
+RezzigCAD
+=========
+
+Copyright (C) 2026 Rezzig Informatique
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, version 3 of the License. See LICENSE.
+
+Bundled components
+------------------
+
+1. GNU LibreDWG (dwg2dxf converter) — GPLv3
+   https://github.com/LibreDWG/libredwg
+   Used to convert DWG files to DXF inside the Windows build.
+   Copyright (C) Free Software Foundation and LibreDWG contributors.
+
+2. Electron — MIT License
+   https://github.com/electron/electron
+   Copyright (C) OpenJS Foundation and Electron contributors.
+
+3. electron-builder (build tool only) — MIT License
+   https://github.com/electron-userland/electron-builder
+
+The RezzigCAD application code (src/) is original work by Rezzig Informatique,
+licensed GPLv3.
