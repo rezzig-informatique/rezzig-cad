@@ -425,6 +425,49 @@ function parseEntity(pairs, i) {
     if (color !== undefined && color !== 256) e.color = color;
     return [e, i, 'LEADER(تقريبي)'];
   }
+  if (name === 'TABLE' || name === 'ACAD_TABLE') {
+    /* approximation: grid of polylines + cell texts (computed in expansion pass) */
+    let layer = '0', rows = 0, cols = 0, x = 0, y = 0, color;
+    const rh = [], cw = [], cells = [];
+    let crow = -1, ccol = -1;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) layer = v;
+      else if (c === 62) color = parseInt(v);
+      else if (c === 10) x = num(v);
+      else if (c === 20) y = num(v);
+      else if (c === 91) rows = parseInt(v) || 0;
+      else if (c === 92) cols = parseInt(v) || 0;
+      else if (c === 141) rh.push(num(v));
+      else if (c === 142) cw.push(num(v));
+      else if (c === 173) crow = parseInt(v);
+      else if (c === 174) ccol = parseInt(v);
+      else if (c === 301 && v) cells.push({ r: Math.max(crow, 0), c: Math.max(ccol, 0), s: v });
+      i++;
+    }
+    if (!rows || !cols) return [null, i, name];
+    const e = { type: 'table', layer: layer, x: x, y: y, rows: rows, cols: cols, rh: rh, cw: cw, cells: cells };
+    if (color !== undefined && color !== 256) e.color = color;
+    return [e, i, null];
+  }
+  if (name === 'XLINE' || name === 'RAY') {
+    /* approximation: converted to a long finite line in the expansion pass */
+    let layer = '0', x = 0, y = 0, dx = 0, dy = 0, color;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) layer = v;
+      else if (c === 62) color = parseInt(v);
+      else if (c === 10) x = num(v);
+      else if (c === 20) y = num(v);
+      else if (c === 11) dx = num(v);
+      else if (c === 21) dy = num(v);
+      i++;
+    }
+    if (!dx && !dy) return [null, i, name];
+    const e = { type: name === 'XLINE' ? 'xline' : 'ray', layer: layer, x: x, y: y, dx: dx, dy: dy };
+    if (color !== undefined && color !== 256) e.color = color;
+    return [e, i, null];
+  }
   const r = collect(pairs, i);
   const map = r[0], multi = r[1];
   i = r[2];
@@ -629,6 +672,21 @@ function parse(text) {
   if (!doc.layers['0']) doc.layers['0'] = { name: '0', color: 7, visible: true };
   /* expand multileaders and mlines into polyline approximations */
   const exp = [];
+  /* extent for xline/ray approximation spans */
+  let bx0 = 0, by0 = 0, bx1 = 0, by1 = 0, hasB = false;
+  doc.entities.forEach(e => {
+    if (e.type === 'xline' || e.type === 'ray') return;
+    const pp = [];
+    if (e.points) e.points.forEach(p => pp.push(p));
+    if (e.x != null) pp.push([e.x, e.y]);
+    if (e.cx != null) pp.push([e.cx - e.r, e.cy - e.r], [e.cx + e.r, e.cy + e.r]);
+    if (e.x1 != null) pp.push([e.x1, e.y1], [e.x2, e.y2]);
+    pp.forEach(p => {
+      if (!hasB) { bx0 = bx1 = p[0]; by0 = by1 = p[1]; hasB = true; }
+      else { bx0 = Math.min(bx0, p[0]); by0 = Math.min(by0, p[1]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); }
+    });
+  });
+  const span = Math.max(Math.hypot(bx1 - bx0, by1 - by0) * 2, 1000);
   const mlineOff = (e, d) => e.points.map((p, j) => {
     let nx = 0, ny = 0;
     for (const k of [j - 1, j]) {
@@ -652,6 +710,42 @@ function parse(text) {
       mk(mlineOff(e, d));
       mk(mlineOff(e, -d));
       doc.skipped['MLINE(تقريبي)'] = (doc.skipped['MLINE(تقريبي)'] || 0) + 1;
+      continue;
+    }
+    if (e.type === 'table') {
+      const rowH = r => e.rh[r] != null ? e.rh[r] : (e.rh[0] || 5);
+      const colW = c => e.cw[c] != null ? e.cw[c] : (e.cw[0] || 25);
+      const xs = [0];
+      for (let c = 0; c < e.cols; c++) xs.push(xs[c] + colW(c));
+      const ys = [0];
+      for (let r = 0; r < e.rows; r++) ys.push(ys[r] + rowH(r));
+      const mk = (pts, closed) => {
+        const pl = { type: 'polyline', layer: e.layer, points: pts, bulges: pts.map(() => 0), closed: !!closed };
+        if (e.color !== undefined && e.color !== 256) pl.color = e.color;
+        exp.push(pl);
+      };
+      mk([[e.x, e.y], [e.x + xs[e.cols], e.y], [e.x + xs[e.cols], e.y - ys[e.rows]], [e.x, e.y - ys[e.rows]]], true);
+      for (let r = 1; r < e.rows; r++) mk([[e.x, e.y - ys[r]], [e.x + xs[e.cols], e.y - ys[r]]], false);
+      for (let c = 1; c < e.cols; c++) mk([[e.x + xs[c], e.y], [e.x + xs[c], e.y - ys[e.rows]]], false);
+      e.cells.forEach(cell => {
+        if (!cell.s || cell.r >= e.rows || cell.c >= e.cols) return;
+        const t = { type: 'text', layer: e.layer, x: e.x + xs[cell.c] + colW(cell.c) * 0.05, y: e.y - ys[cell.r] - rowH(cell.r) * 0.3, h: rowH(cell.r) * 0.5, str: cell.s, rot: 0 };
+        if (e.color !== undefined && e.color !== 256) t.color = e.color;
+        exp.push(t);
+      });
+      doc.skipped['TABLE(تقريبي)'] = (doc.skipped['TABLE(تقريبي)'] || 0) + 1;
+      continue;
+    }
+    if (e.type === 'xline' || e.type === 'ray') {
+      const L = Math.hypot(e.dx, e.dy) || 1;
+      const ux = e.dx / L, uy = e.dy / L;
+      const pts = e.type === 'xline'
+        ? [[e.x - ux * span, e.y - uy * span], [e.x + ux * span, e.y + uy * span]]
+        : [[e.x, e.y], [e.x + ux * span, e.y + uy * span]];
+      const pl = { type: 'polyline', layer: e.layer, points: pts, bulges: [0, 0], closed: false, construction: true };
+      if (e.color !== undefined && e.color !== 256) pl.color = e.color;
+      exp.push(pl);
+      doc.skipped[(e.type === 'xline' ? 'XLINE' : 'RAY') + '(تقريبي)'] = (doc.skipped[(e.type === 'xline' ? 'XLINE' : 'RAY') + '(تقريبي)'] || 0) + 1;
       continue;
     }
     if (e.type !== 'mleader') { exp.push(e); continue; }
