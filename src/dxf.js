@@ -221,10 +221,14 @@ function parseEntity(pairs, i) {
       break;
     case 'RAY': e = { type: 'ray', x: f(10), y: f(20), dx: f(11), dy: f(21) }; break;
     case 'SPLINE': {
-      const xs = multi[10] || [], ys = multi[20] || [];
-      const pts = xs.map((x, j) => [num(x), ys[j] != null ? num(ys[j]) : 0]);
-      if (pts.length < 2) return [null, i, null];
-      e = { type: 'polyline', points: pts, bulges: pts.map(() => 0), closed: false, approx: true };
+      const xs = multi[10] || [], ys = multi[20] || [], ks = multi[40] || [];
+      const cps = xs.map((x, j) => [num(x), ys[j] != null ? num(ys[j]) : 0]);
+      if (cps.length < 2) return [null, i, null];
+      const deg = parseInt(map[71] || '3') || 3;
+      const knots = ks.map(num);
+      const closed = (parseInt(map[70] || '0') & 1) === 1;
+      e = { type: 'polyline', points: evalSpline(cps, knots, deg, closed), bulges: [], closed: closed, approx: true };
+      e.bulges = e.points.map(() => 0);
       break;
     }
     case 'INSERT':
@@ -366,6 +370,43 @@ function parse(text) {
   return doc;
 }
 
+/* NURBS/B-spline evaluation (de Boor), sampled to a polyline. */
+function evalSpline(cps, knots, deg, closed) {
+  const n = cps.length;
+  if (n < 2) return cps;
+  if (!knots.length || knots.length !== n + deg + 1) {
+    /* no valid knot vector: use uniform clamped knots */
+    const k = [];
+    for (let i = 0; i <= n + deg; i++) k.push(i <= deg ? 0 : (i >= n ? n - deg : i - deg));
+    knots = k;
+  }
+  const t0 = knots[deg], t1 = knots[n];
+  const span = t1 - t0;
+  if (!(span > 0)) return cps;
+  const N = Math.max(16, n * 8);
+  const out = [];
+  const basis = (i, p, u) => {
+    const K = knots;
+    if ((p === 0 && u >= K[i] && u < K[i + 1]) || (p === 0 && u === t1 && i === n - 1)) return 1;
+    if (p === 0) return 0;
+    let a = 0, b = 0;
+    const d1 = K[i + p] - K[i];
+    if (d1 > 0) a = (u - K[i]) / d1 * basis(i, p - 1, u);
+    const d2 = K[i + p + 1] - K[i + 1];
+    if (d2 > 0) b = (K[i + p + 1] - u) / d2 * basis(i + 1, p - 1, u);
+    return a + b;
+  };
+  for (let s = 0; s <= N; s++) {
+    const u = t0 + span * s / N;
+    let x = 0, y = 0;
+    for (let i = 0; i < n; i++) {
+      const b = basis(i, deg, u);
+      x += b * cps[i][0]; y += b * cps[i][1];
+    }
+    out.push([x, y]);
+  }
+  return out;
+}
 /* bulge -> arc geometry. b>0 means counter-clockwise from p1 to p2. */
 function segArc(p1, p2, b) {
   const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
@@ -386,8 +427,135 @@ const fmt = v => {
   return s;
 };
 
+// Convert a hatch boundary loop to polyline points (sampling arc/ellipse edges).
+function hatchLoopPts(lp) {
+  if (lp.pts && lp.pts.length > 2) return lp;
+  const pts = [];
+  for (const ed of (lp.edges || [])) {
+    if (ed.t === 1) { if (!pts.length) pts.push([ed.x, ed.y]); pts.push([ed.x2, ed.y2]); }
+    else if (ed.t === 2) { // arc: x,y center; r; a0,a1 degrees
+      const span = Math.abs(((ed.a1 || 0) - (ed.a0 || 0)) * Math.PI / 180) || Math.PI * 2;
+      const n = Math.max(6, Math.ceil(span / 0.15));
+      for (let i = pts.length ? 1 : 0; i <= n; i++) {
+        const a = (ed.a0 || 0) * Math.PI / 180 + (ed.ccw === false ? -1 : 1) * span * i / n;
+        pts.push([ed.x + (ed.r || 0) * Math.cos(a), ed.y + (ed.r || 0) * Math.sin(a)]);
+      }
+    } else if (ed.t === 3) { // ellipse: x,y center; x2,y2 major vec; p0 ratio; a0,a1 degrees
+      const rx = Math.hypot(ed.x2 || 0, ed.y2 || 0), rot = Math.atan2(ed.y2 || 0, ed.x2 || 0), ry = rx * (ed.p0 || 1);
+      const span = Math.abs(((ed.a1 || 0) - (ed.a0 || 0)) * Math.PI / 180) || Math.PI * 2;
+      const n = Math.max(8, Math.ceil(span / 0.15));
+      for (let i = pts.length ? 1 : 0; i <= n; i++) {
+        const t = (ed.a0 || 0) * Math.PI / 180 + span * i / n;
+        const X = rx * Math.cos(t), Y = ry * Math.sin(t);
+        pts.push([ed.x + X * Math.cos(rot) - Y * Math.sin(rot), ed.y + X * Math.sin(rot) + Y * Math.cos(rot)]);
+      }
+    }
+  }
+  return pts.length > 2 ? { poly: true, closed: lp.closed !== false, pts, bulges: pts.map(() => 0) } : null;
+}
+
+// Return a copy of doc with all block inserts exploded into plain entities.
+// Used for DWG export: dxf2dwg (LibreDWG) does not write BLOCK definitions.
+function flatten(doc) {
+  const out = { layers: doc.layers || {}, blocks: {}, header: doc.header || {}, entities: [], paperEntities: [] };
+  const cloneE = e => JSON.parse(JSON.stringify(e));
+  const applyM = (e, m, s) => {
+    const T = p => { const q = m(p[0], p[1]); return [q[0], q[1]]; };
+    switch (e.type) {
+      case 'line': { const a = T([e.x1, e.y1]), b = T([e.x2, e.y2]); e.x1 = a[0]; e.y1 = a[1]; e.x2 = b[0]; e.y2 = b[1]; break; }
+      case 'circle': case 'arc': {
+        const c = T([e.cx, e.cy]); e.cx = c[0]; e.cy = c[1]; e.r *= s;
+        if (e.rotm) { e.a0 = (e.a0 || 0) + e.rotm; e.a1 = (e.a1 != null ? e.a1 : Math.PI * 2) + e.rotm; delete e.rotm; }
+        break;
+      }
+      case 'ellipse': {
+        // Sample into polyline under arbitrary transforms (keeps shape honest).
+        const rx = e.rx || Math.hypot(e.majX || 0, e.majY || 0), ry = e.ry || rx * (e.ratio || 1), rot = e.rot || Math.atan2(e.majY || 0, e.majX || 1);
+        const sa = e.sa || 0, ea = e.ea != null ? e.ea : Math.PI * 2;
+        const n = Math.max(16, Math.ceil(Math.abs(ea - sa) / 0.1));
+        const pts = [];
+        for (let i = 0; i <= n; i++) {
+          const t = sa + (ea - sa) * i / n;
+          const X = rx * Math.cos(t), Y = ry * Math.sin(t);
+          pts.push(T([e.cx + X * Math.cos(rot) - Y * Math.sin(rot), e.cy + X * Math.sin(rot) + Y * Math.cos(rot)]));
+        }
+        e.type = 'polyline'; e.points = pts; e.bulges = pts.map(() => 0); e.closed = Math.abs((ea - sa) - Math.PI * 2) < 1e-9;
+        delete e.cx; delete e.cy; delete e.rx; delete e.ry; delete e.rot; delete e.sa; delete e.ea; delete e.majX; delete e.majY; delete e.ratio;
+        break;
+      }
+      case 'polyline': e.points = (e.points || []).map(T); break;
+      case 'text': { const q = T([e.x, e.y]); e.x = q[0]; e.y = q[1]; e.h *= s; e.rot = (e.rot || 0) + (e.rotm || 0); delete e.rotm; break; }
+      case 'point': { const q = T([e.x, e.y]); e.x = q[0]; e.y = q[1]; break; }
+      case 'solid': case 'face': e.pts = (e.pts || []).map(T); break;
+      case 'hatch': e.loops = (e.loops || []).map(hatchLoopPts).filter(Boolean).map(lp => { lp.pts = lp.pts.map(T); return lp; }); break;
+      case 'spline': e.pts = (e.pts || []).map(T); break;
+    }
+    return e;
+  };
+  const expandInsert = (ins, m, depth, sink) => {
+    const blk = (doc.blocks || {})[ins.name];
+    if (!blk || depth > 8) return;
+    const cos = Math.cos(ins.rot || 0), sin = Math.sin(ins.rot || 0);
+    const local = (x, y) => {
+      const X = (x - (blk.bx || 0)) * (ins.sx == null ? 1 : ins.sx), Y = (y - (blk.by || 0)) * (ins.sy == null ? 1 : ins.sy);
+      return [ins.x + X * cos - Y * sin, ins.y + X * sin + Y * cos];
+    };
+    const m2 = m ? (x, y) => { const q = local(x, y); return m(q[0], q[1]); } : local;
+    const s = Math.abs((ins.sx == null ? 1 : ins.sx) + (ins.sy == null ? 1 : ins.sy)) / 2;
+    const rotm = ins.rot || 0;
+    for (const be of blk.entities) {
+      if (be.type === 'insert') expandInsert(be, m2, depth + 1, sink);
+      else {
+        const c = cloneE(be);
+        c.rotm = (c.rotm || 0) + rotm;
+        sink.push(applyM(c, m2, s));
+      }
+    }
+  };
+  // Note: nested scales compose multiplicatively via m2 point mapping; the
+  // scalar s for radii/text height only tracks the top insert's scale, which
+  // is accurate for the common single-level, uniform-scale case.
+  for (const e of (doc.entities || [])) {
+    if (e.type === 'insert') expandInsert(e, null, 0, out.entities);
+    else if (e.type !== 'viewport') out.entities.push(cloneE(e));
+  }
+  for (const e of (doc.paperEntities || [])) {
+    if (e.type === 'insert') expandInsert(e, null, 0, out.paperEntities);
+    else if (e.type !== 'viewport') out.paperEntities.push(cloneE(e));
+  }
+  return out;
+}
+
 function writeEntity(p, e) {
-  if (e.dim || e.type === 'hatch' || e.type === 'xline' || e.type === 'ray' || e.type === 'viewport') return;
+  if (e.dim || e.type === 'xline' || e.type === 'ray' || e.type === 'viewport') return;
+  if (e.type === 'hatch') {
+    const lay = e.layer || '0';
+    // Convert edge-type loops (from DWG imports) into polyline loops; dxf2dwg
+    // and some other readers reject edge-boundary paths.
+    const loops = (e.loops || []).map(hatchLoopPts).filter(lp => lp && lp.pts && lp.pts.length > 2);
+    if (!loops.length) return;
+    p(0, 'HATCH'); p(8, lay);
+    if (e.color !== undefined && e.color !== 256) p(62, e.color);
+    p(10, '0'); p(20, '0'); p(30, '0'); p(210, '0'); p(220, '0'); p(230, '1');
+    p(2, e.solid ? 'SOLID' : (e.pattern || 'ANSI31'));
+    p(70, e.solid ? 1 : 0); p(71, 0); p(91, loops.length);
+    for (const lp of loops) {
+      p(92, 2); p(72, (lp.bulges || []).some(b => b) ? 1 : 0); p(73, lp.closed === false ? 0 : 1);
+      p(93, lp.pts.length);
+      for (let j = 0; j < lp.pts.length; j++) {
+        p(10, fmt(lp.pts[j][0])); p(20, fmt(lp.pts[j][1]));
+        if ((lp.bulges || []).some(b => b)) p(42, fmt((lp.bulges || [])[j] || 0));
+      }
+      p(97, 0);
+    }
+    if (!e.solid) {
+      p(75, 0); p(76, 1); p(52, fmt((e.angle || 0) * 180 / Math.PI)); p(41, fmt(e.scale || 1));
+      p(77, 0); p(78, 1); p(53, fmt((e.angle || 0) * 180 / Math.PI));
+      p(43, '0'); p(44, '0'); p(45, '0'); p(46, fmt(0.125 * (e.scale || 1))); p(79, 0);
+    }
+    p(98, 0);
+    return;
+  }
   const lay = e.layer || '0';
   const col = (e.color !== undefined && e.color !== 256) ? e.color : null;
   const common = () => {
@@ -502,6 +670,12 @@ function write(doc) {
     p(6, l.linetype || 'CONTINUOUS');
     if (l.linewt != null) p(370, l.linewt);
   }
+  p(0, 'ENDTAB');
+  const blockNames = Object.keys(doc.blocks || {}).filter(b => b.charAt(0) !== '*');
+  p(0, 'TABLE'); p(2, 'BLOCK_RECORD'); p(70, blockNames.length + 2);
+  p(0, 'BLOCK_RECORD'); p(2, '*Model_Space'); p(70, 0);
+  p(0, 'BLOCK_RECORD'); p(2, '*Paper_Space'); p(70, 0);
+  for (const bn of blockNames) { p(0, 'BLOCK_RECORD'); p(2, bn); p(70, 0); }
   p(0, 'ENDTAB'); p(0, 'ENDSEC');
   const blocks = doc.blocks || {};
   const usedBlocks = Object.keys(blocks).filter(b => b.charAt(0) !== '*' &&
@@ -530,7 +704,7 @@ function write(doc) {
   return L.join('\n');
 }
 
-const DXF = { parse: parse, write: write, segArc: segArc, aciToHex: aciToHex, hexToNearestAci: hexToNearestAci };
+const DXF = { parse: parse, write: write, flatten: flatten, segArc: segArc, aciToHex: aciToHex, hexToNearestAci: hexToNearestAci };
 if (typeof module !== 'undefined' && module.exports) module.exports = DXF;
 global.DXF = DXF;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -625,6 +625,11 @@ const HINTS = {
   erase: 'حذف: انقر على العنصر لحذفه',
   block: 'بلوك: حدد عناصر، انقر نقطة الأساس، ثم أدخل الاسم',
   insert: 'إدراج: انقر نقطة الإدراج',
+  dim: 'بُعد: انقر نقطتي القياس ثم موضع خط البُعد',
+  dimrad: 'نصف قطر: انقر قوساً أو دائرة ثم موضع النص',
+  hatch: 'هاشور: انقر متعدد خطوط مغلقاً ثم أدخل النمط',
+  dist: 'مسافة: انقر نقطتين لقياس المسافة',
+  area: 'مساحة: انقر متعدد خطوط مغلقاً لقياس مساحته',
   pan: 'تحريك العرض: اسحب بالفأرة'
 };
 /* ---------- geometry transforms ---------- */
@@ -691,6 +696,14 @@ function offsetEntity(e, d, side) {
     const nr = e.r + (inside ? -d : d);
     if (nr <= 0) return false;
     e.r = nr;
+    return true;
+  }
+  if (e.type === 'ellipse') {
+    const ra = Math.hypot(e.mx, e.my), rb = ra * (e.ratio || 1);
+    const dd = Math.hypot(side[0] - e.cx, side[1] - e.cy);
+    const inside = dd < (ra + rb) / 2;
+    const f = inside ? -d / ra : d / ra;
+    e.mx *= (1 + f); e.my *= (1 + f);
     return true;
   }
   if (e.type === 'polyline') {
@@ -855,6 +868,49 @@ function filletLines(e1, e2, r) {
   return { type: 'arc', cx: best.center[0], cy: best.center[1], r: r, a0: da > 0 ? a1 : a2, a1: da > 0 ? a2 : a1 };
 }
 function norm2(x, y) { const L = Math.hypot(x, y); return L ? [x / L, y / L] : null; }
+function polyLen(fp) {
+  let L = 0;
+  for (let j = 0; j + 1 < fp.length; j++) L += Math.hypot(fp[j + 1][0] - fp[j][0], fp[j + 1][1] - fp[j][1]);
+  return L;
+}
+/* radius/diameter dimension for arcs and circles */
+function dimRadius(e0, pos) {
+  const mk = en => { en.layer = activeLayer; doc.entities.push(en); };
+  const arrow = Math.max(textH * 0.8, e0.r * 0.05);
+  const ang = Math.atan2(pos[1] - e0.cy, pos[0] - e0.cx);
+  const edge = [e0.cx + e0.r * Math.cos(ang), e0.cy + e0.r * Math.sin(ang)];
+  const outside = Math.hypot(pos[0] - e0.cx, pos[1] - e0.cy) > e0.r;
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+  mk({ type: 'line', x1: e0.cx, y1: e0.cy, x2: outside ? pos[0] : edge[0], y2: outside ? pos[1] : edge[1] });
+  mk({ type: 'solid', pts: [[edge[0], edge[1]], [edge[0] - ux * arrow + -uy * arrow * 0.3, edge[1] - uy * arrow + ux * arrow * 0.3], [edge[0] - ux * arrow - -uy * arrow * 0.3, edge[1] - uy * arrow - ux * arrow * 0.3]] });
+  mk({ type: 'text', x: outside ? pos[0] : (e0.cx + edge[0]) / 2, y: outside ? pos[1] : (e0.cy + edge[1]) / 2, h: textH,
+    str: 'R' + e0.r.toFixed(2).replace(/\.?0+$/, ''), rot: ang > Math.PI / 2 || ang < -Math.PI / 2 ? ang + Math.PI : ang });
+}
+/* aligned dimension: extension lines, dimension line, arrowheads, measured text */
+function dimCreate(p1, p2, pos) {
+  const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+  const L = Math.hypot(dx, dy);
+  if (!L) return;
+  const ux = dx / L, uy = dy / L;
+  const nx = -uy, ny = ux;
+  const off = (pos[0] - p1[0]) * nx + (pos[1] - p1[1]) * ny;
+  if (!off) return;
+  const s = off >= 0 ? 1 : -1;
+  const arrow = Math.max(textH * 0.8, L * 0.02);
+  const ext = [arrow * 0.5 * s, 0];
+  const d1 = [p1[0] + nx * off, p1[1] + ny * off];
+  const d2 = [p2[0] + nx * off, p2[1] + ny * off];
+  const mk = e => { e.layer = activeLayer; doc.entities.push(e); };
+  mk({ type: 'line', x1: p1[0], y1: p1[1], x2: d1[0] + nx * ext[0], y2: d1[1] + ny * ext[0] });
+  mk({ type: 'line', x1: p2[0], y1: p2[1], x2: d2[0] + nx * ext[0], y2: d2[1] + ny * ext[0] });
+  mk({ type: 'line', x1: d1[0], y1: d1[1], x2: d2[0], y2: d2[1] });
+  mk({ type: 'solid', pts: [[d1[0], d1[1]], [d1[0] + ux * arrow * s + nx * arrow * 0.3 * s, d1[1] + uy * arrow * s + ny * arrow * 0.3 * s], [d1[0] + ux * arrow * s - nx * arrow * 0.3 * s, d1[1] + uy * arrow * s - ny * arrow * 0.3 * s]] });
+  mk({ type: 'solid', pts: [[d2[0], d2[1]], [d2[0] - ux * arrow * s + nx * arrow * 0.3 * s, d2[1] - uy * arrow * s + ny * arrow * 0.3 * s], [d2[0] - ux * arrow * s - nx * arrow * 0.3 * s, d2[1] - uy * arrow * s - ny * arrow * 0.3 * s]] });
+  let rot = Math.atan2(uy, ux);
+  if (rot > Math.PI / 2) rot -= Math.PI;
+  if (rot < -Math.PI / 2) rot += Math.PI;
+  mk({ type: 'text', x: (d1[0] + d2[0]) / 2 + nx * textH * 0.6 * s, y: (d1[1] + d2[1]) / 2 + ny * textH * 0.6 * s, h: textH, str: (Math.round(L * 100) / 100).toString(), rot: rot });
+}
 function arraySelected(rows, cols, dx, dy, polar, count, ang) {
   if (!sel.size) return false;
   pushHistory();
@@ -1089,6 +1145,78 @@ function doClick(p) {
       refreshLayers();
       refreshProps();
       draw();
+      break;
+    }
+    case 'dim': {
+      pending.push(p);
+      if (pending.length >= 3) {
+        pushHistory();
+        dimCreate(pending[0], pending[1], pending[2]);
+        pending = [];
+        refreshProps();
+        draw();
+      }
+      break;
+    }
+    case 'dimrad': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      const e0 = doc.entities[idx];
+      if (e0.type !== 'arc' && e0.type !== 'circle') { toast('انقر قوساً أو دائرة'); break; }
+      pending.push(p);
+      pending.idx = idx;
+      if (pending.length >= 2) {
+        pushHistory();
+        dimRadius(e0, pending[1]);
+        pending = [];
+        draw();
+      }
+      break;
+    }
+    case 'hatch': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      const e0 = doc.entities[idx];
+      if (e0.type !== 'polyline' || !e0.closed) { toast('انقر متعدد خطوط مغلقاً'); break; }
+      const pat = prompt('النمط (مصمت أو ANSI31 أو خطوط):', 'مصمت');
+      if (pat == null) { pending = []; break; }
+      pushHistory();
+      const solid = pat === 'مصمت' || pat.toUpperCase() === 'SOLID';
+      doc.entities.push({ type: 'hatch', layer: activeLayer, solid: solid, pattern: solid ? 'SOLID' : 'ANSI31',
+        angle: 45 * Math.PI / 180, scale: 1, fillColor: undefined,
+        loops: [{ poly: true, closed: true, pts: e0.points.map(pt => [pt[0], pt[1]]), bulges: (e0.bulges || []).map(b => b), edges: [] }] });
+      pending = [];
+      draw();
+      break;
+    }
+    case 'dist': {
+      pending.push(p);
+      if (pending.length >= 2) {
+        const d = Math.hypot(pending[1][0] - pending[0][0], pending[1][1] - pending[0][1]);
+        const a = Math.atan2(pending[1][1] - pending[0][1], pending[1][0] - pending[0][0]) * 180 / Math.PI;
+        toast('المسافة: ' + d.toFixed(4) + '   الزاوية: ' + a.toFixed(2) + '°');
+        cmdLog('DIST = ' + d.toFixed(4) + '  ANG = ' + a.toFixed(2));
+        pending = [];
+        setTool('select');
+      }
+      break;
+    }
+    case 'area': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      const e0 = doc.entities[idx];
+      if (e0.type !== 'polyline' || !e0.closed) { toast('انقر متعدد خطوط مغلقاً'); break; }
+      const fp = flatPolyline(e0, 24);
+      let a = 0;
+      for (let j = 0; j < fp.length; j++) {
+        const q = fp[j], r = fp[(j + 1) % fp.length];
+        a += q[0] * r[1] - r[0] * q[1];
+      }
+      a = Math.abs(a) / 2;
+      toast('المساحة: ' + a.toFixed(4) + '   المحيط: ' + polyLen(fp).toFixed(4));
+      cmdLog('AREA = ' + a.toFixed(4));
+      pending = [];
+      setTool('select');
       break;
     }
     case 'insert': {
@@ -1340,6 +1468,18 @@ function saveDXF() {
   download('rezzig-cad.dxf', DXF.write(doc), 'application/dxf');
   toast('تم حفظ الملف rezzig-cad.dxf');
 }
+async function saveDWG() {
+  if (window.electronAPI && window.electronAPI.saveDwg) {
+    try {
+      const flat = DXF.flatten(doc);
+      const res = await window.electronAPI.saveDwg(DXF.write(flat));
+      if (res && res.ok) toast('تم تصدير DWG: ' + res.path);
+      else if (res && res.error) toast('تصدير DWG: ' + res.error);
+    } catch (e) { toast('تصدير DWG فشل: ' + e.message); }
+  } else {
+    toast('تصدير DWG متوفّر في نسخة ويندوز المكتبية فقط (إصدار R2000). استخدم حفظ DXF هنا.');
+  }
+}
 function saveProject() {
   download('rezzig-cad-project.json', JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, header: doc.header, paperEntities: doc.paperEntities || [], linetypes: doc.linetypes || {} }), 'application/json');
   toast('تم حفظ المشروع');
@@ -1481,6 +1621,11 @@ const COMMANDS = {
   'erase': 'erase', 'e': 'erase', 'حذف': 'erase',
   'block': 'block', 'b': 'block', 'بلوك': 'block',
   'insert': 'insert', 'i': 'insert', 'إدراج': 'insert',
+  'dim': 'dim', 'بعد': 'dim', 'بُعد': 'dim',
+  'dimrad': 'dimrad', 'نصف': 'dimrad',
+  'hatch': 'hatch', 'h': 'hatch', 'هاشور': 'hatch',
+  'dist': 'dist', 'مسافة': 'dist',
+  'area': 'area', 'مساحة': 'area',
   'pan': 'pan', 'p': 'pan'
 };
 function execCommand(txt) {
@@ -1783,6 +1928,8 @@ if (window.electronAPI && window.electronAPI.onLoadText) {
   window.electronAPI.onLoadText(t => loadText(t));
 }
 document.getElementById('btn-save-dxf').addEventListener('click', saveDXF);
+document.getElementById('btn-save-dwg').addEventListener('click', saveDWG);
+if (window.electronAPI && window.electronAPI.onRequestSaveDwg) window.electronAPI.onRequestSaveDwg(saveDWG);
 document.getElementById('btn-save-proj').addEventListener('click', saveProject);
 document.getElementById('btn-fit').addEventListener('click', fit);
 document.getElementById('btn-zin').addEventListener('click', () => zoomK(1.3));
@@ -1805,7 +1952,7 @@ thInput.addEventListener('change', () => { textH = parseFloat(thInput.value) || 
 
 /* ---------- boot ---------- */
 window.RezzigCAD = { loadText: loadText, fit: fit, getDoc: () => doc, saveText: () => DXF.write(doc), setSpace: setSpace };
-window.__mirror = mirrorEntity; window.__scale = scaleEntity; window.__offset = offsetEntity;
+window.__mirror = mirrorEntity; window.__scale = scaleEntity; window.__offset = offsetEntity; window.__dimCreate = dimCreate; window.__dimRadius = dimRadius;
 window.__fillet = filletLines; window.__trim = trimEntity;
 markToggle('btn-grid', true);
 markToggle('btn-snap', true);
