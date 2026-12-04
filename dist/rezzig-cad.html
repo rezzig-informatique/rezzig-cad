@@ -106,6 +106,7 @@
     <button data-tool="array" title="مصفوفة مستطيلة أو دائرية">مصفوفة</button>
     <button data-tool="offset" title="إزاحة بمسافة">إزاحة</button>
     <button data-tool="fillet" title="تقويس زاوية بين خطين">تقويس</button>
+    <button data-tool="chamfer" title="شطبة زاوية بين خطين">شطبة</button>
     <button data-tool="trim" title="قص عنصر عند حد">قص</button>
     <button data-tool="extend" title="تمديد عنصر إلى حد">تمديد</button>
     <button data-tool="breakat" title="كسر عنصر عند نقطة">كسر</button>
@@ -1133,6 +1134,7 @@ let insertBlock = null;
 let clipboard = [];
 let peditMode = null;
 let divBlock = null;
+let chamferD = null;
 let lastPoint = null;
 let mouse = { sx: 0, sy: 0, wx: 0, wy: 0 };
 let snapPt = null;
@@ -2235,6 +2237,7 @@ const HINTS = {
   array: 'مصفوفة: انقر نقطة ثم أدخل في سطر الأوامر: صفوف,أعمدة,إزاحةX,إزاحةY — أو دائرية: عدد,زاوية',
   offset: 'إزاحة: أدخل المسافة في سطر الأوامر ثم انقر العنصر ثم جهة الإزاحة',
   fillet: 'تقويس: أدخل نصف القطر في سطر الأوامر (R=…) ثم انقر خطين',
+  chamfer: 'شطبة: أدخل المسافة في سطر الأوامر (D=… أو D=أولى,ثانية) ثم انقر خطين',
   trim: 'قص: انقر الحد القاطع أولاً ثم انقر جزء العنصر المراد قصه',
   extend: 'تمديد: انقر الحد أولاً ثم انقر طرف العنصر المراد تمديده',
   erase: 'حذف: انقر على العنصر لحذفه',
@@ -2481,6 +2484,32 @@ function filletLines(e1, e2, r) {
   while (da > Math.PI) da -= 2 * Math.PI;
   while (da < -Math.PI) da += 2 * Math.PI;
   return { type: 'arc', cx: best.center[0], cy: best.center[1], r: r, a0: da > 0 ? a1 : a2, a1: da > 0 ? a2 : a1 };
+}
+function chamferLines(e1, e2, d1, d2) {
+  if (e1.type !== 'line' || e2.type !== 'line' || d1 < 0 || d2 < 0) return null;
+  const p = lineLineInt(e1.x1, e1.y1, e1.x2, e1.y2, e2.x1, e2.y1, e2.x2, e2.y2);
+  if (!p) return null;
+  const u1 = norm2(e1.x2 - e1.x1, e1.y2 - e1.y1);
+  const u2 = norm2(e2.x2 - e2.x1, e2.y2 - e2.y1);
+  if (!u1 || !u2) return null;
+  if (Math.abs(u1[0] * u2[1] - u1[1] * u2[0]) < 1e-9) return null;
+  const keepDir = e => {
+    const dA = Math.hypot(e.x1 - p[0], e.y1 - p[1]), dB = Math.hypot(e.x2 - p[0], e.y2 - p[1]);
+    const far = dA > dB ? [e.x1, e.y1] : [e.x2, e.y2];
+    return norm2(far[0] - p[0], far[1] - p[1]);
+  };
+  const k1 = keepDir(e1), k2 = keepDir(e2);
+  if (!k1 || !k2) return null;
+  const t1 = [p[0] + k1[0] * d1, p[1] + k1[1] * d1];
+  const t2 = [p[0] + k2[0] * d2, p[1] + k2[1] * d2];
+  const trimTo = (e, tp) => {
+    const dA = Math.hypot(e.x1 - p[0], e.y1 - p[1]), dB = Math.hypot(e.x2 - p[0], e.y2 - p[1]);
+    if (dA < dB) { e.x1 = tp[0]; e.y1 = tp[1]; } else { e.x2 = tp[0]; e.y2 = tp[1]; }
+  };
+  if (d1 > 1e-9) trimTo(e1, t1);
+  if (d2 > 1e-9) trimTo(e2, t2);
+  if (d1 < 1e-9 || d2 < 1e-9) return null;
+  return { type: 'line', x1: t1[0], y1: t1[1], x2: t2[0], y2: t2[1] };
 }
 function norm2(x, y) { const L = Math.hypot(x, y); return L ? [x / L, y / L] : null; }
 function polyLen(fp) {
@@ -3167,8 +3196,22 @@ function doClick(p) {
       if (pending.length === 1) { pending.idx1 = idx; break; }
       pushHistory();
       const arc = filletLines(doc.entities[pending.idx1], doc.entities[idx], filletR);
-      if (arc) { arc.layer = activeLayer; doc.entities.push(arc); }
+      if (arc) { arc.layer = activeLayer; doc.entities.push(arc); markIndexDirty(); }
       else toast('التقويس يعمل بين خطين متقاطعين فقط حالياً');
+      pending = [];
+      draw();
+      break;
+    }
+    case 'chamfer': {
+      if (chamferD == null) { toast('أدخل مسافة الشطبة في سطر الأوامر (مثال: D=2 أو D=2,3) ثم Enter'); cmdFocus(); break; }
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      pending.push(p);
+      if (pending.length === 1) { pending.idx1 = idx; break; }
+      pushHistory();
+      const cl = chamferLines(doc.entities[pending.idx1], doc.entities[idx], chamferD[0], chamferD[1]);
+      if (cl) { cl.layer = activeLayer; doc.entities.push(cl); markIndexDirty(); }
+      else toast('الشطبة تعمل بين خطين متقاطعين فقط حالياً');
       pending = [];
       draw();
       break;
@@ -4039,6 +4082,7 @@ const COMMANDS = {
   'array': 'array', 'ar': 'array', 'مصفوفة': 'array',
   'offset': 'offset', 'o': 'offset', 'إزاحة': 'offset',
   'fillet': 'fillet', 'f': 'fillet', 'تقويس': 'fillet',
+  'chamfer': 'chamfer', 'cha': 'chamfer', 'شطبة': 'chamfer',
   'trim': 'trim', 'tr': 'trim', 'قص': 'trim',
   'extend': 'extend', 'ex': 'extend', 'تمديد': 'extend',
   'erase': 'erase', 'e': 'erase', 'حذف': 'erase',
@@ -4072,6 +4116,15 @@ function execCommand(txt) {
     const m2 = raw.match(/^r\s*=\s*(.+)$/i);
     const v = parseFloat(m2 ? m2[1] : raw);
     if (v > 0) { filletR = v; toast('نصف قطر التقويس: ' + v + ' — انقر خطين'); } else toast('أدخل رقماً موجباً');
+    return;
+  }
+  if (tool === 'chamfer' && chamferD == null) {
+    const m2 = raw.match(/^d\s*=\s*(.+)$/i);
+    const parts = (m2 ? m2[1] : raw).split(/[,،\s]+/).filter(Boolean).map(parseFloat);
+    if (parts.length >= 1 && parts.every(v => isFinite(v) && v >= 0)) {
+      chamferD = parts.length >= 2 ? [parts[0], parts[1]] : [parts[0], parts[0]];
+      toast('مسافة الشطبة: ' + chamferD[0] + (chamferD[1] !== chamferD[0] ? ',' + chamferD[1] : '') + ' — انقر خطين');
+    } else toast('أدخل مسافة موجبة (مثال: D=2 أو D=2,3)');
     return;
   }
   if (tool === 'scale' && pending.length === 1) {
@@ -4115,7 +4168,7 @@ function execCommand(txt) {
   const relMatch = raw.match(/^@?(-?[\d.]+)[,،](-?[\d.]+)$/);
   const polMatch = raw.match(/^@(-?[\d.]+)<(-?[\d.]+)$/);
   const numMatch = raw.match(/^-?[\d.]+$/);
-  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point', 'explode', 'xline', 'ray'];
+  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'chamfer', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point', 'explode', 'xline', 'ray'];
   if (toolsWithPoints.indexOf(tool) >= 0) {
     if (relMatch && raw.charAt(0) !== '@') { doClick([parseFloat(relMatch[1]), parseFloat(relMatch[2])]); lastPoint = [parseFloat(relMatch[1]), parseFloat(relMatch[2])]; return; }
     if (relMatch && raw.charAt(0) === '@' && lastPoint) { const p = [lastPoint[0] + parseFloat(relMatch[1]), lastPoint[1] + parseFloat(relMatch[2])]; doClick(p); lastPoint = p; return; }
