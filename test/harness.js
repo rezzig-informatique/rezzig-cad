@@ -180,6 +180,14 @@ window.addEventListener('load', function(){
     var pl = d2.entities.find(function(e){ return e.type === 'polyline'; });
     if (!pl || pl.points.length !== 3) throw new Error('leader parse');
   });
+  /* ---- v0.13 tests ---- */
+  t('TABLE import approx', function(){
+    var txt = '0\nSECTION\n2\nENTITIES\n0\nACAD_TABLE\n8\n0\n100\nAcDbBlockReference\n10\n0.0\n20\n100.0\n100\nAcDbTable\n91\n2\n92\n2\n141\n10.0\n142\n50.0\n171\n1\n173\n0\n174\n0\n301\nName\n171\n1\n173\n1\n174\n1\n301\n12\n0\nENDSEC\n0\nEOF\n';
+    var d2 = DXF.parse(txt);
+    var pls = d2.entities.filter(function(e){ return e.type === 'polyline'; });
+    var txs = d2.entities.filter(function(e){ return e.type === 'text'; });
+    if (pls.length !== 3 || txs.length !== 2) throw new Error('table ' + pls.length + '/' + txs.length);
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });

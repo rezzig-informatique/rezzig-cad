@@ -596,6 +596,117 @@ check('LEADER imports as polyline approximation', (() => {
 })());
 check('LEADER counted as approximation', !!lres.skipped['LEADER(تقريبي)']);
 
+// TABLE imports as grid polylines + cell texts
+const tsample = `0
+SECTION
+2
+ENTITIES
+0
+ACAD_TABLE
+5
+D1
+100
+AcDbEntity
+8
+0
+100
+AcDbBlockReference
+10
+0.0
+20
+100.0
+100
+AcDbTable
+91
+2
+92
+2
+141
+10.0
+142
+50.0
+171
+1
+173
+0
+174
+0
+301
+Name
+171
+1
+173
+0
+174
+1
+301
+Qty
+171
+1
+173
+1
+174
+0
+301
+Bolt
+171
+1
+173
+1
+174
+1
+301
+12
+0
+ENDSEC
+0
+EOF
+`;
+const tres = DXF.parse(tsample);
+check('TABLE imports as grid + texts', (() => {
+  const pls = tres.entities.filter(e => e.type === 'polyline');
+  const txs = tres.entities.filter(e => e.type === 'text');
+  if (pls.length !== 3 || txs.length !== 4) return false;
+  const bolt = txs.find(t => t.str === 'Bolt');
+  return !!bolt && Math.abs(bolt.x - 2.5) < 1e-9 && Math.abs(bolt.y - (100 - 10 - 3)) < 1e-9;
+})());
+check('TABLE counted as approximation', !!tres.skipped['TABLE(تقريبي)']);
+
+// XLINE imports as a long finite line spanning the model extent
+const xsample = `0
+SECTION
+2
+ENTITIES
+0
+XLINE
+5
+E1
+100
+AcDbEntity
+8
+0
+100
+AcDbXline
+10
+0.0
+20
+0.0
+11
+1.0
+21
+0.0
+0
+ENDSEC
+0
+EOF
+`;
+const xres = DXF.parse(xsample);
+check('XLINE imports as spanning line', (() => {
+  const pl = xres.entities.find(e => e.type === 'polyline');
+  return !!pl && pl.points.length === 2 && pl.points[0][1] === 0 && pl.points[1][0] === -pl.points[0][0];
+})());
+check('XLINE counted as approximation', !!xres.skipped['XLINE(تقريبي)']);
+
 fs.writeFileSync('/tmp/rezzig-sample-test.dxf', sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);
