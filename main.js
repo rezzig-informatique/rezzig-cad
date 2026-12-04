@@ -5,10 +5,39 @@ const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 
-function dwg2dxfPath() {
+function binPath(name) {
   const base = process.resourcesPath && process.resourcesPath !== process.cwd()
     ? process.resourcesPath : path.join(__dirname);
-  return path.join(base, 'bin', process.platform === 'win32' ? 'dwg2dxf.exe' : 'dwg2dxf');
+  return path.join(base, 'bin', process.platform === 'win32' ? name + '.exe' : name);
+}
+function dwg2dxfPath() { return binPath('dwg2dxf'); }
+function dxf2dwgPath() { return binPath('dxf2dwg'); }
+
+// Export DWG (AutoCAD R2000) via LibreDWG's dxf2dwg. Inserts are flattened
+// by the renderer before saving because dxf2dwg does not write BLOCK defs.
+function saveDwg(win, dxfText) {
+  return new Promise(async (resolve) => {
+    const bin = dxf2dwgPath();
+    if (!fs.existsSync(bin)) {
+      resolve({ error: 'أداة dxf2dwg غير مرفقة في هذه النسخة. احفظ DXF بدلاً منه، أو استخدم نسخة مبنية بـ LibreDWG.' });
+      return;
+    }
+    const r = await dialog.showSaveDialog(win, {
+      title: 'تصدير DWG (AutoCAD R2000)',
+      defaultPath: 'rezzig-cad.dwg',
+      filters: [{ name: 'DWG (R2000)', extensions: ['dwg'] }]
+    });
+    if (r.canceled || !r.filePath) { resolve({ ok: false }); return; }
+    const tmp = path.join(os.tmpdir(), 'rezzig-cad-export-' + Date.now() + '.dxf');
+    try {
+      fs.writeFileSync(tmp, dxfText, 'utf8');
+      execFile(bin, ['-y', '-o', r.filePath, tmp], (err, stdout, stderr) => {
+        fs.unlink(tmp, () => {});
+        if (err) resolve({ error: 'dxf2dwg failed: ' + (stderr || err.message) });
+        else resolve({ ok: true, path: r.filePath });
+      });
+    } catch (e) { resolve({ error: e.message }); }
+  });
 }
 
 function convertDwg(filePath) {
@@ -69,6 +98,7 @@ function createWindow() {
       label: 'ملف',
       submenu: [
         { label: 'فتح…', accelerator: 'CmdOrCtrl+O', click: () => openInto(win) },
+        { label: 'تصدير DWG…', click: () => win.webContents.send('request-save-dwg') },
         { type: 'separator' },
         { role: 'quit', label: 'خروج' }
       ]
@@ -80,6 +110,7 @@ function createWindow() {
 }
 
 ipcMain.handle('open-file', (e) => openInto(BrowserWindow.fromWebContents(e.sender)));
+ipcMain.handle('save-dwg', (e, dxfText) => saveDwg(BrowserWindow.fromWebContents(e.sender), dxfText));
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

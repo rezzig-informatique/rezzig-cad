@@ -8,7 +8,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - فتح ملفات **DXF** (كل الإصدارات ASCII من R12 إلى 2018) مباشرة — قارئ مكتوب من الصفر.
 - فتح ملفات **DWG** (R13 إلى 2018) عبر محوّل GNU LibreDWG المدمج في نسخة exe.
 - الكيانات المدعومة: خطوط، متعدد خطوط (مع الأقواس/bulges)، دوائر، أقواس، قطوع ناقصة، نصوص (عربية وأجنبية)، MTEXT، نقاط، SOLID/TRACE، 3DFACE، بلوكات INSERT متداخلة مع نصوص ATTRIB، أبعاد DIMENSION (عرض)، هاشور HATCH (مصمت وأنماط خطوط)، خطوط إنشاء XLINE/RAY، الطبقات بألوانها وحالتها.
-- الرسم: خط، متعدد خطوط، مستطيل، دائرة، قوس بثلاث نقاط، نص. التعديل: تحديد، تحريك، نسخ، تدوير، حذف، تراجع.
+- الرسم: خط، متعدد خطوط، مستطيل، دائرة، قوس بثلاث نقاط، نص، بُعد بين نقطتين. التعديل: تحديد، تحريك، نسخ، تدوير، انعكاس، تحجيم، مصفوفة، إزاحة، تقويس، قص، تمديد، حذف، تراجع.
+- سطر أوامر بالعربية والإنجليزية مع إدخال إحداثيات (x,y و @dx,dy و @مسافة<زاوية)، لوحة خصائص، أنواع وسماكات الخطوط، عرض مساحة الورق مع الإطارات، طباعة/PDF.
 - طبقات (إضافة/إعادة تسمية/لون/إظهار)، التقاط نقاط (نهاية/منتصف/مركز)، وضع متعامد F8، شبكة F7، تقريب وإبعاد وملاءمة.
 - الحفظ بصيغة DXF أو كملف مشروع JSON.
 - يعمل أيضاً كملف HTML واحد بدون تثبيت (افتحه في Chrome/Edge).
@@ -16,16 +17,17 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - Opens **DXF** (ASCII R12–2018) natively — parser written from scratch.
 - Opens **DWG** (R13–2018) via the bundled GNU LibreDWG `dwg2dxf` converter (exe build).
 - Entities: LINE, LWPOLYLINE/POLYLINE with bulges, CIRCLE, ARC, ELLIPSE, TEXT/MTEXT, POINT, SOLID/TRACE, 3DFACE, INSERT blocks with ATTRIB, DIMENSION (display), HATCH (solid + line patterns), XLINE/RAY, layers with colors and frozen state.
-- Drawing: line, polyline, rectangle, circle, 3-point arc, text. Editing: select, move, copy, rotate, delete, undo.
+- Drawing: line, polyline, rectangle, circle, 3-point arc, text, aligned dimension. Editing: select, move, copy, rotate, mirror, scale, array, offset, fillet, trim, extend, delete, undo.
+- Arabic/English command line with typed coordinates, properties panel, linetypes/lineweights, paper-space view with viewports, print/PDF.
 - Layers, object snaps (endpoint/midpoint/center), ortho (F8), grid (F7), zoom/pan/fit.
 - Saves DXF and project JSON. Also runs as a single HTML file, no install needed.
 
 ## الحدود المعروفة (بصراحة) | Honest limits
 
 - ملفات DWG الحديثة جداً (إصدار 2023 وما بعده) قد لا تُفتح — حدود مكتبة LibreDWG نفسها.
-- الكتابة تكون بصيغة DXF فقط (لا حفظ بصيغة DWG).
-- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، ACAD_TABLE، MULTILEADER، MLINE، LIGHT، كيانات مساحة الورق (VIEWPORT)، وSPLINE تُقرّب بخطوط مستقيمة عبر نقاط التحكم، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
-- Very new DWG (2023+) may not convert (LibreDWG limits). Saving is DXF-only. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, MLINE, LIGHT, paper-space VIEWPORTs; SPLINE approximated through control points; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
+- تصدير **DWG** (إصدار R2000) متوفّر في نسخة exe عبر أداة `dxf2dwg` من LibreDWG — **تجريبي**: البلوكات تُفكَّك إلى عناصر عادية، والهاشور ذو الحدود المنحنية يُحوَّل إلى مقاطع مستقيمة دقيقة، ولا تُصدَّر أنواع العناصر المتخطّاة أصلاً.
+- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، ACAD_TABLE، MULTILEADER، MLINE، LIGHT، كيانات مساحة الورق (VIEWPORT)، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
+- Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, MLINE, LIGHT, paper-space VIEWPORTs; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
 
 ## ويندوز 7 / 10 / 11 | Windows versions
 
@@ -46,11 +48,11 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 ```bash
 npm test              # parser unit tests
 python3 build-html.py # single-file build -> dist/rezzig-cad.html
-npm run dist          # portable Windows exe (needs bin/dwg2dxf.exe, built by CI)
+npm run dist          # portable Windows exe (needs bin/dwg2dxf.exe + bin/dxf2dwg.exe, built by CI)
 ```
 
-بناء exe يتطلب محوّل dwg2dxf — يُبنى تلقائياً في GitHub Actions من مصدر LibreDWG.
-The exe build needs the dwg2dxf converter, built automatically in CI from LibreDWG sources.
+بناء exe يتطلب محوّلي dwg2dxf و dxf2dwg — يُبنَيان تلقائياً في GitHub Actions من مصدر LibreDWG.
+The exe build needs the dwg2dxf and dxf2dwg converters, built automatically in CI from LibreDWG sources.
 
 ## الترخيص | License
 
