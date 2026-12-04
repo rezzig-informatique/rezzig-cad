@@ -7,7 +7,7 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
 | | |
 |---|---|
-| ![RezzigCAD v0.16](docs/screenshots/app-v0.16.0.png) | ![RezzigCAD على ويندوز / on Windows](docs/screenshots/desktop.png) |
+| ![RezzigCAD v0.18](docs/screenshots/app-v0.18.0.png) | ![RezzigCAD على ويندوز / on Windows](docs/screenshots/desktop.png) |
 | ![شريط الأدوات العربي / Arabic toolbar](docs/screenshots/tools.png) | ![المقابض الزرقاء للتعديل / Blue grips editing](docs/screenshots/grips.png) |
 
 ## المميزات | Features
@@ -32,7 +32,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **تحرير النص بنقرة مزدوجة**: نقرة مزدوجة على أي نص/نص متعدد لفتح تحرير محتواه مباشرة.
 - استيراد **LEADER** كتقريب (خط موجه متعدد النقاط) قابل للتحرير والتصدير.
 - استيراد **الجداول (ACAD_TABLE)** كتقريب (شبكة خطوط + نصوص الخلايا) قابل للتحرير والتصدير.
-- استيراد ورسم **خطوط الإنشاء (XLINE/RAY)** ككيانات أصلية تُصدَّر إلى DXF، وأداة رسم لها (XLINE / RAY).
+- استيراد ورسم **خطوط الإنشاء (XLINE/RAY)** ككيانات أصلية تُصدَّر إلى DXF، وأداة رسم لها (XLINE / RAY)، مع التقاط نقطي على امتداد الخط ومن نقطة الأساس.
+- أمر **ID**: انقر أي نقطة لعرض إحداثياتها.
 - **نسخ ولصق داخل الرسم (Ctrl+C / Ctrl+V)**: نسخ التحديد ولصقه بإزاحة ثابتة مع بقاء الجديد محددًا.
 - استيراد **MULTILEADER** كتقريب (خط موجه + نص) قابل للتحرير والتصدير.
 - **أداء**: فهرس مكاني يُسرّع التحديد والتقاط النقاط على الرسومات الكبيرة، مع إخفاء العناصر خارج نافذة العرض.
@@ -69,7 +70,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - **In-drawing copy/paste (Ctrl+C / Ctrl+V)**: copy the selection and paste it with a fixed offset, keeping the new entities selected.
 - LEADER imports as a polyline approximation and exports as a plain polyline.
 - **ACAD_TABLE** imports as an approximation (grid lines + cell texts) and exports as plain entities.
-- **XLINE/RAY** construction lines import as native entities, export back to DXF, and have a drawing tool (XLINE / RAY).
+- **XLINE/RAY** construction lines import as native entities, export back to DXF, have a drawing tool (XLINE / RAY), and support nearest-point and base-point snaps.
+- **ID** command: click any point to read its coordinates.
 - **WBLOCK**: select entities, then type `WBLOCK` to export them as a standalone DXF file.
 - **Double-click text edit**: double-click any text/mtext entity to edit its contents in place.
 - MLINE imports as an approximation (centerline + two offset lines at the style scale) and is exported as plain polylines.
@@ -92,8 +94,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
 - Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, MULTILEADER, LIGHT, paper-space VIEWPORTs; ACAD_TABLE imports as a grid+texts approximation and exports as plain entities; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
 
-- المقابض تمدّد وتحرّك فقط (لا تدوير/تحجيم من المقبض نفسه — استخدم أدوات تدوير/تحجيم). DIVIDE/MEASURE ببلوك يدرج البلوك بمقياسه الأصلي مع تدويره باتجاه المسار.
-- Grips stretch/move only (no rotate/scale from grips — use the rotate/scale tools). DIVIDE/MEASURE with a block inserts it at its original scale, rotated to the path direction.
+- DIVIDE/MEASURE ببلوك يدرج البلوك بمقياسه الأصلي مع تدويره باتجاه المسار.
+- DIVIDE/MEASURE with a block inserts it at its original scale, rotated to the path direction.
 
 ### حدود اللمس على الهاتف | Touch limits (honest)
 
