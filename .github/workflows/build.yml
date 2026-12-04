@@ -66,12 +66,12 @@ jobs:
       - name: Install and build portable exe
         run: |
           npm install --no-save electron@${{ matrix.electron }} electron-builder@24
-          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.12.0-${{ matrix.suffix }}.exe
+          npx electron-builder --win portable --publish never -c.win.artifactName=RezzigCAD-0.13.0-${{ matrix.suffix }}.exe
 
       - name: Checksums
         run: |
           cd dist
-          sha256sum RezzigCAD-0.12.0-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
+          sha256sum RezzigCAD-0.13.0-${{ matrix.suffix }}.exe | tee SHA256SUMS-${{ matrix.suffix }}.txt
 
       - uses: actions/upload-artifact@v4
         with:
