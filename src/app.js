@@ -16,6 +16,8 @@ let mpSrc = null;
 function dimStyle() { doc.dimstyle = doc.dimstyle || { h: 2.5, asz: 2.5, ext: 0.625, dec: 2 }; return doc.dimstyle; }
 function textStyle() { doc.textstyle = doc.textstyle || { font: 'Tahoma', h: 2.5 }; return doc.textstyle; }
 let paperMode = false;
+function layouts() { if (!doc.layouts) doc.layouts = [{ name: 'الورقة 1', entities: doc.paperEntities || [] }]; return doc.layouts; }
+let activeLayout = 0;
 let view3d = false;
 let view3dAng = { az: -Math.PI / 4, el: Math.atan(1 / Math.sqrt(2)) };
 let orbit = null;
@@ -23,17 +25,19 @@ let insertBlock = null;
 let lastPoint = null;
 let mouse = { sx: 0, sy: 0, wx: 0, wy: 0 };
 let snapPt = null;
-let ortho = false, gridOn = true, snapOn = true;
+let ortho = false, gridOn = true, snapOn = true, lwtOn = true;
 let undoStack = [];
 let redoStack = [];
 let textH = 2.5;
 let drag = null;
+let selBox = null;
 let activeLayer = '0';
 let dpr = 1;
 
 const canvas = document.getElementById('cv');
 const ctx = canvas.getContext('2d');
 const statusEl = document.getElementById('status');
+const statusTextEl = document.getElementById('status-text') || statusEl;
 const layersEl = document.getElementById('layers');
 const toastEl = document.getElementById('toast');
 
@@ -193,6 +197,7 @@ function ltOf(e, layerOverride) {
   return lt && lt !== 'BYLAYER' ? lt.toUpperCase() : 'CONTINUOUS';
 }
 function lwPx(e, layerOverride) {
+  if (!lwtOn) return 1;
   let lw = e.linewt;
   if (lw == null) lw = (layerOverride || layerOf(e) || {}).linewt;
   if (lw == null || lw < 0) return 0;
@@ -551,6 +556,16 @@ function draw() {
     drawEntity(e, sel.has(i), null, 0);
   }
   drawPreview();
+  if (selBox) {
+    const xa = w2sX(selBox.x0), ya = w2sY(selBox.y0), xb = w2sX(selBox.x1), yb = w2sY(selBox.y1);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = selBox.x1 < selBox.x0 ? '#4caf50' : '#39c5ff';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
+    ctx.setLineDash([]);
+    setXform();
+  }
   if (snapPt) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const x = w2sX(snapPt[0]), y = w2sY(snapPt[1]);
@@ -1136,9 +1151,12 @@ function doClick(p) {
       if (idx >= 0) {
         if (window.event && window.event.shiftKey) { if (sel.has(idx)) sel.delete(idx); else sel.add(idx); }
         else sel = new Set([idx]);
-      } else if (!(window.event && window.event.shiftKey)) sel.clear();
-      refreshProps();
-      draw();
+        refreshProps();
+        draw();
+      } else if (!(window.event && window.event.shiftKey)) {
+        /* start a window/crossing selection; actual selection on mouseup */
+        selBox = { x0: p[0], y0: p[1], x1: p[0], y1: p[1], shift: !!(window.event && window.event.shiftKey) };
+      }
       break;
     }
     case 'line':
@@ -1626,6 +1644,7 @@ canvas.addEventListener('mousemove', ev => {
   mouse.sx = sx; mouse.sy = sy;
   const [wx, wy] = s2w(sx, sy);
   mouse.wx = wx; mouse.wy = wy;
+  if (selBox) { selBox.x1 = wx; selBox.y1 = wy; draw(); }
   if (orbit) {
     view3dAng.az = orbit.az + (sx - orbit.sx) * 0.01;
     view3dAng.el = Math.max(-1.4, Math.min(1.4, orbit.el + (sy - orbit.sy) * 0.01));
@@ -1639,7 +1658,29 @@ canvas.addEventListener('mousemove', ev => {
   snapPt = findSnap(wx, wy);
   draw();
 });
-window.addEventListener('mouseup', () => { drag = null; orbit = null; });
+window.addEventListener('mouseup', () => {
+  drag = null; orbit = null;
+  if (selBox) {
+    const x0 = Math.min(selBox.x0, selBox.x1), x1 = Math.max(selBox.x0, selBox.x1);
+    const y0 = Math.min(selBox.y0, selBox.y1), y1 = Math.max(selBox.y0, selBox.y1);
+    const crossing = selBox.x1 < selBox.x0;
+    const moved = Math.hypot(selBox.x1 - selBox.x0, selBox.y1 - selBox.y0) > 1e-9;
+    if (moved) {
+      if (!selBox.shift) sel.clear();
+      doc.entities.forEach((e, i) => {
+        if (!isVisible(e)) return;
+        const bb = bboxOf([e]);
+        if (!bb) return;
+        const inside = bb[0] >= x0 && bb[2] <= x1 && bb[1] >= y0 && bb[3] <= y1;
+        const cross = bb[2] >= x0 && bb[0] <= x1 && bb[3] >= y0 && bb[1] <= y1;
+        if (crossing ? cross : inside) sel.add(i);
+      });
+      refreshProps();
+    } else if (!selBox.shift) { sel.clear(); refreshProps(); }
+    selBox = null;
+    draw();
+  }
+});
 canvas.addEventListener('contextmenu', ev => ev.preventDefault());
 canvas.addEventListener('wheel', ev => {
   ev.preventDefault();
@@ -1889,7 +1930,7 @@ function refreshLayers() {
 /* ---------- status / toast ---------- */
 function updateStatus() {
   const sk = Object.keys(doc.skipped || {});
-  statusEl.textContent =
+  statusTextEl.textContent =
     'X: ' + mouse.wx.toFixed(3) + '   Y: ' + mouse.wy.toFixed(3) +
     '   |   عناصر: ' + doc.entities.length + (sel.size ? ' (محدد: ' + sel.size + ')' : '') +
     '   |   طبقة: ' + activeLayer +
@@ -1934,7 +1975,7 @@ async function saveDWG() {
   }
 }
 function saveProject() {
-  download('rezzig-cad-project.json', JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, header: doc.header, paperEntities: doc.paperEntities || [], linetypes: doc.linetypes || {}, xrefs: doc.xrefs || {} }), 'application/json');
+  download('rezzig-cad-project.json', JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, header: doc.header, paperEntities: doc.paperEntities || [], layouts: layouts(), linetypes: doc.linetypes || {}, xrefs: doc.xrefs || {} }), 'application/json');
   toast('تم حفظ المشروع');
 }
 function loadText(txt) {
@@ -1950,6 +1991,7 @@ function loadText(txt) {
       doc.paperEntities = o.paperEntities || [];
       doc.linetypes = o.linetypes || {};
       doc.xrefs = o.xrefs || {};
+      doc.layouts = o.layouts || null;
       doc.header = o.header || { insunits: 4 };
     } else {
       const nd = DXF.parse(txt);
@@ -2169,6 +2211,17 @@ function execCommand(txt) {
   if (COMMANDS[low]) { setTool(COMMANDS[low]); return; }
   if (low === 'undo' || low === 'u' || raw === 'تراجع') { undo(); return; }
   if (low === 'redo' || raw === 'إعادة') { redo(); return; }
+  if (low === 'units' || raw === 'وحدات') {
+    const u = prompt('وحدة الرسم (4=مم، 5=سم، 6=م، 1=إنش، 2=قدم):', (doc.header && doc.header.insunits != null ? doc.header.insunits : 4));
+    const uv = parseInt(u);
+    if ([1, 2, 4, 5, 6].indexOf(uv) >= 0) {
+      pushHistory();
+      doc.header = doc.header || {};
+      doc.header.insunits = uv;
+      toast('الوحدة: ' + ({ 1: 'إنش', 2: 'قدم', 4: 'مم', 5: 'سم', 6: 'م' })[uv]);
+    }
+    return;
+  }
   if (low === 'ddim' || raw === 'نمط أبعاد') {
     const DS = dimStyle();
     const h = parseFloat(prompt('ارتفاع نص البعد:', DS.h));
@@ -2339,11 +2392,44 @@ function refreshProps() {
 }
 
 /* ---------- paper space ---------- */
-function setSpace(paper) {
+function setSpace(paper, layoutIdx) {
+  if (paperMode !== false && paper !== false) {
+    /* stash current layout entities */
+    layouts()[activeLayout].entities = doc.paperEntities || [];
+  }
+  if (paper !== false && layoutIdx != null) {
+    activeLayout = layoutIdx;
+    doc.paperEntities = layouts()[layoutIdx].entities || [];
+  }
   paperMode = paper;
   document.getElementById('tab-model').classList.toggle('active', !paper);
-  document.getElementById('tab-paper').classList.toggle('active', paper);
+  refreshLayoutTabs();
   fit();
+}
+function refreshLayoutTabs() {
+  const wrap = document.getElementById('layout-tabs');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+  layouts().forEach((l, i) => {
+    const b = document.createElement('button');
+    b.textContent = l.name;
+    b.className = paperMode && activeLayout === i ? 'active' : '';
+    b.onclick = () => setSpace(true, i);
+    b.ondblclick = () => {
+      const nn = prompt('اسم اللوحة:', l.name);
+      if (nn) { pushHistory(); l.name = nn; refreshLayoutTabs(); }
+    };
+    wrap.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.textContent = '+';
+  add.title = 'لوحة جديدة';
+  add.onclick = () => {
+    pushHistory();
+    layouts().push({ name: 'الورقة ' + (layouts().length + 1), entities: [] });
+    setSpace(true, layouts().length - 1);
+  };
+  wrap.appendChild(add);
 }
 
 /* ---------- print / PDF ---------- */
@@ -2522,6 +2608,16 @@ document.getElementById('xref-input').addEventListener('change', ev => {
   ev.target.value = '';
 });
 document.getElementById('tab-model').addEventListener('click', () => setSpace(false));
+document.querySelectorAll('#status-toggles .st-btn').forEach(b => {
+  const k = b.dataset.st;
+  const sync = () => b.classList.toggle('active', k === 'snap' ? snapOn : k === 'grid' ? gridOn : k === 'ortho' ? ortho : lwtOn);
+  b.addEventListener('click', () => {
+    if (k === 'snap') toggleSnap(); else if (k === 'grid') toggleGrid(); else if (k === 'ortho') toggleOrtho();
+    else { lwtOn = !lwtOn; draw(); }
+    sync();
+  });
+  sync();
+});
 document.getElementById('tab-paper').addEventListener('click', () => setSpace(true));
 const ltInput = document.getElementById('ltscale');
 ltInput.addEventListener('change', () => {
@@ -2538,6 +2634,19 @@ window.__mirror = mirrorEntity; window.__scale = scaleEntity; window.__offset = 
 window.__fillet = filletLines; window.__trim = trimEntity;
 markToggle('btn-grid', true);
 markToggle('btn-snap', true);
+refreshLayoutTabs();
+/* autosave every 30s */
+setInterval(() => {
+  try {
+    localStorage.setItem('rezzigcad-autosave', JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, header: doc.header, paperEntities: doc.paperEntities || [], layouts: doc.layouts || null, linetypes: doc.linetypes || {}, xrefs: doc.xrefs || {} }));
+  } catch (e3) {}
+}, 30000);
+try {
+  const as = localStorage.getItem('rezzigcad-autosave');
+  if (as && location.hash !== '#demo' && JSON.parse(as).entities && JSON.parse(as).entities.length) {
+    if (confirm('يوجد حفظ تلقائي سابق — استعادته؟')) loadText(as);
+  }
+} catch (e4) {}
 refreshLayers();
 refreshProps();
 resize();

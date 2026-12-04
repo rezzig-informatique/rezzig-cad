@@ -38,6 +38,10 @@
   #cv-wrap { flex: 1; position: relative; min-width: 0; }
   #cv { width: 100%; height: 100%; display: block; cursor: crosshair; }
   #status { padding: 4px 10px; font-size: 12px; color: #9ab; background: #1d2129;
+    display: flex; justify-content: space-between; align-items: center; }
+  #status .st-btn { background: #262b36; color: #aab; border: 1px solid #343a47; border-radius: 4px;
+    font-size: 11px; padding: 1px 8px; cursor: pointer; }
+  #status .st-btn.active { background: #0d5e8a; color: #fff; border-color: #1a8ac4; }
     border-top: 1px solid #2c313c; direction: ltr; text-align: right; }
   #toast { display: none; position: absolute; bottom: 34px; right: 220px; max-width: 60%;
     background: #0d5e8a; color: #fff; padding: 10px 14px; border-radius: 8px;
@@ -132,6 +136,7 @@
       <div id="space-tabs">
         <button id="tab-model" class="active">النموذج</button>
         <button id="tab-paper">الورقة</button>
+        <span id="layout-tabs"></span>
       </div>
       <canvas id="cv"></canvas>
     </div>
@@ -148,7 +153,16 @@
     <span id="cmdprompt">أمر:</span>
     <input id="cmd" autocomplete="off" spellcheck="false" placeholder="اكتب أمراً (خط، دائرة، إزاحة، قص، تحجيم...) أو إحداثيات x,y أو @dx,dy">
   </div>
-  <div id="status">…</div>
+  <div id="status">
+    <span id="status-text">…</span>
+    <span id="status-text" style="flex:1"></span>
+    <span id="status-toggles">
+      <button data-st="snap" class="st-btn">التقاط</button>
+      <button data-st="grid" class="st-btn">شبكة</button>
+      <button data-st="ortho" class="st-btn">متعامد</button>
+      <button data-st="lwt" class="st-btn">سماكة</button>
+    </span>
+  </div>
 </div>
 <div id="toast"></div>
 <input type="file" id="file-input" accept=".dxf,.json,.txt" style="display:none">
