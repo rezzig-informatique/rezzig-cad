@@ -31,6 +31,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - استيراد **MLINE** كتقريب (خط مركزي + خطا حدّ بمقياس النمط) قابل للتحرير والتصدير.
 - **تحرير النص بنقرة مزدوجة**: نقرة مزدوجة على أي نص/نص متعدد لفتح تحرير محتواه مباشرة.
 - استيراد **LEADER** كتقريب (خط موجه متعدد النقاط) قابل للتحرير والتصدير.
+- استيراد **الجداول (ACAD_TABLE)** كتقريب (شبكة خطوط + نصوص الخلايا) قابل للتحرير والتصدير.
+- استيراد **XLINE/RAY** (خطوط الإنشاء) كخطوط طويلة تمتد عبر مساحة الرسم.
 - **نسخ ولصق داخل الرسم (Ctrl+C / Ctrl+V)**: نسخ التحديد ولصقه بإزاحة ثابتة مع بقاء الجديد محددًا.
 - استيراد **MULTILEADER** كتقريب (خط موجه + نص) قابل للتحرير والتصدير.
 - **أداء**: فهرس مكاني يُسرّع التحديد والتقاط النقاط على الرسومات الكبيرة، مع إخفاء العناصر خارج نافذة العرض.
@@ -66,6 +68,8 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - MULTILEADER entities import as an editable approximation (leader polyline + text).
 - **In-drawing copy/paste (Ctrl+C / Ctrl+V)**: copy the selection and paste it with a fixed offset, keeping the new entities selected.
 - LEADER imports as a polyline approximation and exports as a plain polyline.
+- **ACAD_TABLE** imports as an approximation (grid lines + cell texts) and exports as plain entities.
+- **XLINE/RAY** construction lines import as long finite lines spanning the drawing extent.
 - **WBLOCK**: select entities, then type `WBLOCK` to export them as a standalone DXF file.
 - **Double-click text edit**: double-click any text/mtext entity to edit its contents in place.
 - MLINE imports as an approximation (centerline + two offset lines at the style scale) and is exported as plain polylines.
@@ -80,13 +84,13 @@ A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 - المرفقات الخارجية تُحفظ في ملف المشروع فقط؛ في DXF تُدمج أولاً بزر «دمج». المرفقات لا تُصدَّر إلى DWG.
 - عرض 3D للمعاينة فقط (إيزومتري ثابت) — التحرير يتم في العرض العلوي ثنائي الأبعاد.
 - نصف قطر المحور الثاني للقطع الناقص يُقدَّر من نقطة ثالثة (مسافة عمودية عن المحور الأول).
-- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، ACAD_TABLE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
+- كيانات تُعرض جزئياً أو تُتخطى مع إشعار: REGION، WIPEOUT، 3DSOLID، TOLERANCE، LIGHT، كيانات مساحة الورق (VIEWPORT)، MULTILEADER يُستورد كتقريب (خط موجه + نص) ولا يُصدَّر ككيان MULTILEADER، وMLINE يُستورد كتقريب (خط مركزي + خطا حدّ بمقياس النمط) ويُصدَّر كخطوط عادية، وLEADER يُستورد كتقريب (خط موجه بلا نص)، وACAD_TABLE يُستورد كتقريب (شبكة خطوط + نصوص الخلايا) ويُصدَّر كعناصر عادية، وXLINE/RAY يُستوردان كخطوط طويلة بامتداد مساحة الرسم، وSPLINE تُقيّم كمنحنى B-spline حقيقي وتُرسم بمقاطع كثيرة، وأنماط الهاشور المعقدة تُرسم كخطوط بزاوية النمط، والأبعاد تُعرض كما خُزنت ولا تتحدث تلقائياً عند التعديل.
 - Very new DWG (2023+) may not convert (LibreDWG limits). **DWG export** (R2000) is available in the exe build via LibreDWG `dxf2dwg` — experimental: block inserts are exploded to plain entities, curved hatch boundaries are approximated with fine segments, and entity types listed below as skipped are not exported.
 - XREFs are stored in the project file only; use "bind" to embed them as blocks before saving DXF/DWG.
 - MULTILEADER imports as a polyline+text approximation and is not written back as MULTILEADER.
 - The 3D view is an orbitable preview; editing happens in the 2D top view.
 - Multiple paper layouts are stored in the project file; DXF export writes the active layout only.
-- Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, ACAD_TABLE, MULTILEADER, LIGHT, paper-space VIEWPORTs; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
+- Ellipse minor radius is approximated from a third pick point. Partially skipped with an on-screen note: REGION, WIPEOUT, 3DSOLID, TOLERANCE, MULTILEADER, LIGHT, paper-space VIEWPORTs; ACAD_TABLE imports as a grid+texts approximation and exports as plain entities; MLINE imports as a centerline+offsets approximation and exports as plain polylines; LEADER imports as a leader polyline without its text; XLINE/RAY import as long finite lines spanning the drawing extent; SPLINE evaluated as a true B-spline and drawn with fine segments; complex hatch patterns drawn as lines at the pattern angle; dimensions are displayed as stored and do not update when geometry is edited.
 
 - المقابض تمدّد وتحرّك فقط (لا تدوير/تحجيم من المقبض نفسه — استخدم أدوات تدوير/تحجيم). PEDIT يدعم الإغلاق/الفتح (بلا تحرير رؤوس أو استدارة Spline). DIVIDE/MEASURE يضعان كيانات نقطة فقط (بلا بلوكات على طول المسار).
 - Grips stretch/move only (no rotate/scale from grips — use the rotate/scale tools). PEDIT supports close/open only (no vertex edit or spline fit). DIVIDE/MEASURE place point entities only (no block-along-path).
