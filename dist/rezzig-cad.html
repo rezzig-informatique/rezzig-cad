@@ -559,7 +559,7 @@ function parseEntity(pairs, i) {
   const has = k => map[k] !== undefined;
   let e = null;
   switch (name) {
-    case 'LINE': e = { type: 'line', x1: f(10), y1: f(20), x2: f(11), y2: f(21) }; break;
+    case 'LINE': e = { type: 'line', x1: f(10), y1: f(20), z1: f(30), x2: f(11), y2: f(21), z2: f(31) }; break;
     case 'CIRCLE': e = { type: 'circle', cx: f(10), cy: f(20), r: Math.abs(f(40)) }; break;
     case 'ARC': e = { type: 'arc', cx: f(10), cy: f(20), r: Math.abs(f(40)), a0: f(50) * Math.PI / 180, a1: f(51) * Math.PI / 180 }; break;
     case 'LWPOLYLINE': {
@@ -1027,8 +1027,8 @@ function writeEntity(p, e) {
   switch (e.type) {
     case 'line':
       p(0, 'LINE'); p(8, lay); common();
-      p(10, fmt(e.x1)); p(20, fmt(e.y1)); p(30, '0');
-      p(11, fmt(e.x2)); p(21, fmt(e.y2)); p(31, '0');
+      p(10, fmt(e.x1)); p(20, fmt(e.y1)); p(30, fmt(e.z1 || 0));
+      p(11, fmt(e.x2)); p(21, fmt(e.y2)); p(31, fmt(e.z2 || 0));
       break;
     case 'xline': case 'ray': {
       p(0, e.type === 'xline' ? 'XLINE' : 'RAY'); p(8, lay); common();
