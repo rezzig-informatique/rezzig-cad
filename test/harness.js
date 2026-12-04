@@ -188,6 +188,50 @@ window.addEventListener('load', function(){
     var txs = d2.entities.filter(function(e){ return e.type === 'text'; });
     if (pls.length !== 3 || txs.length !== 2) throw new Error('table ' + pls.length + '/' + txs.length);
   });
+  /* ---- v0.14 tests ---- */
+  t('xline tool draws native xline', function(){
+    window.__setTool('xline');
+    var n0 = doc.entities.length;
+    window.__doClick([0, 0]); window.__doClick([5, 5]);
+    var e = doc.entities[doc.entities.length - 1];
+    if (doc.entities.length !== n0 + 1 || e.type !== 'xline' || e.dx !== 5 || e.dy !== 5) throw new Error('xline ' + JSON.stringify(e));
+    window.__setTool('select');
+  });
+  t('xline DXF roundtrip keeps native type', function(){
+    var d2 = DXF.parse(R.saveText());
+    if (!d2.entities.some(function(e){ return e.type === 'xline'; })) throw new Error('xline lost on roundtrip');
+  });
+  /* ---- v0.15 tests ---- */
+  t('pedit vertex add/remove', function(){
+    doc.entities.push({type:'polyline',layer:'0',points:[[10000,10000],[10010,10000],[10010,10010]],bulges:[0,0,0],closed:false});
+    var idx = doc.entities.length - 1;
+    window.__setTool('peditclose');
+    var op = window.prompt;
+    window.prompt = function(){ return 'إضافة'; };
+    window.__doClick([10005, 10000.2]);
+    window.__doClick([10005, 10000.2]);
+    window.prompt = op;
+    if (doc.entities[idx].points.length !== 4) throw new Error('add vertex ' + doc.entities[idx].points.length);
+    window.prompt = function(){ return 'حذف'; };
+    window.__doClick([10005, 10000.2]);
+    window.__doClick([10005, 10000.2]);
+    window.prompt = op;
+    if (doc.entities[idx].points.length !== 3) throw new Error('del vertex ' + doc.entities[idx].points.length);
+    window.__setTool('select');
+  });
+  t('divide places blocks along path', function(){
+    var op = window.prompt;
+    var answers = ['4', 'كرسي'];
+    window.prompt = function(){ return answers.shift(); };
+    window.__setTool('divide');
+    doc.entities.push({type:'line',layer:'0',x1:20000,y1:20000,x2:20040,y2:20000});
+    var n0 = doc.entities.length;
+    window.__doClick([20020, 20000]);
+    window.prompt = op;
+    window.__setTool('select');
+    var ins = doc.entities.slice(n0).filter(function(e){ return e.type === 'insert' && e.name === 'كرسي'; });
+    if (ins.length !== 3) throw new Error('divide blocks ' + ins.length);
+  });
   document.title = 'TESTS: ' + out.filter(function(x){return x.indexOf('PASS')===0;}).length + '/' + out.length;
   var d = document.createElement('pre'); d.id='testout'; d.textContent = out.join('\n'); document.body.appendChild(d);
 });

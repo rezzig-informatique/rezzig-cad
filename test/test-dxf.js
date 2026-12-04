@@ -672,7 +672,7 @@ check('TABLE imports as grid + texts', (() => {
 })());
 check('TABLE counted as approximation', !!tres.skipped['TABLE(تقريبي)']);
 
-// XLINE imports as a long finite line spanning the model extent
+// XLINE imports as a native construction line and round-trips
 const xsample = `0
 SECTION
 2
@@ -696,16 +696,43 @@ AcDbXline
 21
 0.0
 0
+RAY
+5
+E2
+100
+AcDbEntity
+8
+0
+100
+AcDbRay
+10
+5.0
+20
+5.0
+11
+0.0
+21
+2.0
+0
 ENDSEC
 0
 EOF
 `;
 const xres = DXF.parse(xsample);
-check('XLINE imports as spanning line', (() => {
-  const pl = xres.entities.find(e => e.type === 'polyline');
-  return !!pl && pl.points.length === 2 && pl.points[0][1] === 0 && pl.points[1][0] === -pl.points[0][0];
+check('XLINE imports as native xline', (() => {
+  const xl = xres.entities.find(e => e.type === 'xline');
+  return !!xl && Math.abs(xl.dx - 1) < 1e-9 && xl.y === 0;
 })());
-check('XLINE counted as approximation', !!xres.skipped['XLINE(تقريبي)']);
+check('RAY imports as native ray', (() => {
+  const ry = xres.entities.find(e => e.type === 'ray');
+  return !!ry && Math.abs(ry.dy - 2) < 1e-9 && ry.x === 5;
+})());
+check('XLINE/RAY write+parse roundtrip', (() => {
+  const xrt = DXF.parse(DXF.write(xres));
+  const xl = xrt.entities.find(e => e.type === 'xline');
+  const ry = xrt.entities.find(e => e.type === 'ray');
+  return !!xl && Math.abs(xl.dx - 1) < 1e-6 && Math.abs(xl.dy) < 1e-6 && !!ry && Math.abs(ry.dy - 1) < 1e-6;
+})());
 
 fs.writeFileSync('/tmp/rezzig-sample-test.dxf', sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
