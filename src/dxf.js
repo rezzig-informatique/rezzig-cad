@@ -471,21 +471,6 @@ function parse(text) {
   if (!doc.layers['0']) doc.layers['0'] = { name: '0', color: 7, visible: true };
   /* expand multileaders and mlines into polyline approximations */
   const exp = [];
-  /* extent for xline/ray approximation spans */
-  let bx0 = 0, by0 = 0, bx1 = 0, by1 = 0, hasB = false;
-  doc.entities.forEach(e => {
-    if (e.type === 'xline' || e.type === 'ray') return;
-    const pp = [];
-    if (e.points) e.points.forEach(p => pp.push(p));
-    if (e.x != null) pp.push([e.x, e.y]);
-    if (e.cx != null) pp.push([e.cx - e.r, e.cy - e.r], [e.cx + e.r, e.cy + e.r]);
-    if (e.x1 != null) pp.push([e.x1, e.y1], [e.x2, e.y2]);
-    pp.forEach(p => {
-      if (!hasB) { bx0 = bx1 = p[0]; by0 = by1 = p[1]; hasB = true; }
-      else { bx0 = Math.min(bx0, p[0]); by0 = Math.min(by0, p[1]); bx1 = Math.max(bx1, p[0]); by1 = Math.max(by1, p[1]); }
-    });
-  });
-  const span = Math.max(Math.hypot(bx1 - bx0, by1 - by0) * 2, 1000);
   const mlineOff = (e, d) => e.points.map((p, j) => {
     let nx = 0, ny = 0;
     for (const k of [j - 1, j]) {
@@ -533,18 +518,6 @@ function parse(text) {
         exp.push(t);
       });
       doc.skipped['TABLE(تقريبي)'] = (doc.skipped['TABLE(تقريبي)'] || 0) + 1;
-      continue;
-    }
-    if (e.type === 'xline' || e.type === 'ray') {
-      const L = Math.hypot(e.dx, e.dy) || 1;
-      const ux = e.dx / L, uy = e.dy / L;
-      const pts = e.type === 'xline'
-        ? [[e.x - ux * span, e.y - uy * span], [e.x + ux * span, e.y + uy * span]]
-        : [[e.x, e.y], [e.x + ux * span, e.y + uy * span]];
-      const pl = { type: 'polyline', layer: e.layer, points: pts, bulges: [0, 0], closed: false, construction: true };
-      if (e.color !== undefined && e.color !== 256) pl.color = e.color;
-      exp.push(pl);
-      doc.skipped[(e.type === 'xline' ? 'XLINE' : 'RAY') + '(تقريبي)'] = (doc.skipped[(e.type === 'xline' ? 'XLINE' : 'RAY') + '(تقريبي)'] || 0) + 1;
       continue;
     }
     if (e.type !== 'mleader') { exp.push(e); continue; }
@@ -725,7 +698,7 @@ function flatten(doc) {
 }
 
 function writeEntity(p, e) {
-  if (e.dim || e.type === 'xline' || e.type === 'ray' || e.type === 'viewport') return;
+  if (e.dim || e.type === 'viewport') return;
   if (e.type === 'hatch') {
     const lay = e.layer || '0';
     // Convert edge-type loops (from DWG imports) into polyline loops; dxf2dwg
@@ -768,6 +741,14 @@ function writeEntity(p, e) {
       p(10, fmt(e.x1)); p(20, fmt(e.y1)); p(30, '0');
       p(11, fmt(e.x2)); p(21, fmt(e.y2)); p(31, '0');
       break;
+    case 'xline': case 'ray': {
+      p(0, e.type === 'xline' ? 'XLINE' : 'RAY'); p(8, lay); common();
+      p(100, e.type === 'xline' ? 'AcDbXline' : 'AcDbRay');
+      p(10, fmt(e.x)); p(20, fmt(e.y)); p(30, '0');
+      const L = Math.hypot(e.dx, e.dy) || 1;
+      p(11, fmt(e.dx / L)); p(21, fmt(e.dy / L)); p(31, '0');
+      break;
+    }
     case 'circle':
       p(0, 'CIRCLE'); p(8, lay); common();
       p(10, fmt(e.cx)); p(20, fmt(e.cy)); p(30, '0'); p(40, fmt(e.r));

@@ -24,6 +24,8 @@ let view3dZoom = 1;
 let orbit = null;
 let insertBlock = null;
 let clipboard = [];
+let peditMode = null;
+let divBlock = null;
 let lastPoint = null;
 let mouse = { sx: 0, sy: 0, wx: 0, wy: 0 };
 let snapPt = null;
@@ -653,6 +655,14 @@ function flatEntity(e) {
   }
   return null;
 }
+function tangentAt(fp, pt) {
+  let bi = 0, bd = Infinity;
+  for (let j = 0; j < fp.length - 1; j++) {
+    const d = distToSeg(pt[0], pt[1], fp[j][0], fp[j][1], fp[j + 1][0], fp[j + 1][1]);
+    if (d < bd) { bd = d; bi = j; }
+  }
+  return Math.atan2(fp[bi + 1][1] - fp[bi][1], fp[bi + 1][0] - fp[bi][0]);
+}
 function pointsAlong(fp, count, step) {
   const cum = [0];
   for (let j = 1; j < fp.length; j++) cum.push(cum[j - 1] + Math.hypot(fp[j][0] - fp[j - 1][0], fp[j][1] - fp[j - 1][1]));
@@ -1097,7 +1107,7 @@ const HINTS = {
   revolve: 'استدارة: انقر متعدد خطوط (الشكل الجانبي) ثم نقطتي المحور',
   stretch: 'مط: انقر ركني نافذة حول الرؤوس المراد مطها، ثم نقطة الأساس والهدف',
   align: 'محاذاة: انقر نقطة مصدر 1، هدف 1، مصدر 2، هدف 2 (تحريك+تدوير+تحجيم)',
-  peditclose: 'تحرير متعدد الخطوط: انقر متعدد خطوط لإغلاقه أو فتحه',
+  peditclose: 'تحرير متعدد الخطوط: انقر متعدد خطوط لإغلاقه/فتحه/إضافة رأس/حذف رأس',
   breakat: 'كسر: انقر على خط أو قوس أو دائرة أو متعدد خطوط لكسره عند النقطة',
   lengthen: 'إطالة: أدخل الطول الكلي الجديد ثم انقر قرب الطرف المراد تعديله',
   divide: 'تقسيم: أدخل عدد الأجزاء ثم انقر العنصر لوضع نقاط',
@@ -1112,6 +1122,8 @@ const HINTS = {
   copy: 'نسخ: انقر نقطة الأساس ثم نقطة الهدف',
   rotate: 'تدوير: انقر المركز، ثم نقطة مرجع، ثم الاتجاه الجديد',
   mirror: 'انعكاس: انقر نقطتي محور الانعكاس',
+  xline: 'خط إنشاء لا نهائي: انقر نقطة على الخط ثم نقطة الاتجاه',
+  ray: 'شعاع: انقر نقطة البداية ثم نقطة الاتجاه',
   scale: 'تحجيم: انقر نقطة الأساس ثم أدخل المعامل في سطر الأوامر',
   array: 'مصفوفة: انقر نقطة ثم أدخل في سطر الأوامر: صفوف,أعمدة,إزاحةX,إزاحةY — أو دائرية: عدد,زاوية',
   offset: 'إزاحة: أدخل المسافة في سطر الأوامر ثم انقر العنصر ثم جهة الإزاحة',
@@ -1501,13 +1513,49 @@ function doClick(p) {
       break;
     }
     case 'peditclose': {
+      if (peditMode && peditMode.idx != null && doc.entities[peditMode.idx]) {
+        const e2 = doc.entities[peditMode.idx];
+        if (peditMode.mode === 'add') {
+          const fp = e2.points;
+          let bi = 0, bd = Infinity;
+          for (let j = 0; j < fp.length - 1; j++) {
+            const d = distToSeg(p[0], p[1], fp[j][0], fp[j][1], fp[j + 1][0], fp[j + 1][1]);
+            if (d < bd) { bd = d; bi = j; }
+          }
+          pushHistory();
+          e2.points.splice(bi + 1, 0, [p[0], p[1]]);
+          e2.bulges = e2.bulges || [];
+          e2.bulges.splice(bi + 1, 0, 0);
+          while (e2.bulges.length < e2.points.length) e2.bulges.push(0);
+          markIndexDirty(); refreshProps(); draw();
+        } else if (peditMode.mode === 'del') {
+          if (e2.points.length <= 2) { toast('لا يمكن حذف رأس من متعدد خطوط بنقطتين'); peditMode = null; break; }
+          let bi = 0, bd = Infinity;
+          e2.points.forEach((q, j) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; bi = j; } });
+          pushHistory();
+          e2.points.splice(bi, 1);
+          e2.bulges = e2.bulges || [];
+          e2.bulges.splice(bi, 1);
+          while (e2.bulges.length < e2.points.length) e2.bulges.push(0);
+          markIndexDirty(); refreshProps(); draw();
+        }
+        peditMode = null;
+        break;
+      }
       const i = pickAt(p[0], p[1]);
       if (i >= 0 && doc.entities[i].type === 'polyline') {
-        pushHistory();
         const e2 = doc.entities[i];
+        const mode = prompt('إغلاق=أ، فتح=ف، إضافة رأس=إضافة، حذف رأس=حذف:', e2.closed ? 'فتح' : 'إغلاق');
+        if (mode == null) break;
+        if (mode === 'إضافة' || mode === 'حذف') {
+          peditMode = { mode: mode === 'إضافة' ? 'add' : 'del', idx: i };
+          toast(mode === 'إضافة' ? 'انقر موضع الرأس الجديد' : 'انقر الرأس المراد حذفه');
+          break;
+        }
+        pushHistory();
         e2.closed = !e2.closed;
         if (e2.closed) { e2.bulges = e2.bulges || []; while (e2.bulges.length < e2.points.length) e2.bulges.push(0); }
-        refreshProps(); draw();
+        markIndexDirty(); refreshProps(); draw();
       } else toast('انقر متعدد خطوط');
       break;
     }
@@ -1660,11 +1708,17 @@ function doClick(p) {
         const v = parseInt(prompt('عدد الأجزاء:', '4'));
         if (!isFinite(v) || v < 2) { setTool('select'); break; }
         divN = v;
+        const bn = prompt('بلوك على طول المسار؟ اترك فارغاً لنقاط:', '');
+        divBlock = (bn && doc.blocks[bn]) ? bn : null;
+        if (bn && !divBlock) toast('لا يوجد بلوك بهذا الاسم — ستُستخدم نقاط');
       }
       if (tool === 'measure' && measD == null) {
         const v = parseFloat(prompt('طول القطعة:', '10'));
         if (!isFinite(v) || v <= 0) { setTool('select'); break; }
         measD = v;
+        const bn = prompt('بلوك على طول المسار؟ اترك فارغاً لنقاط:', '');
+        divBlock = (bn && doc.blocks[bn]) ? bn : null;
+        if (bn && !divBlock) toast('لا يوجد بلوك بهذا الاسم — ستُستخدم نقاط');
       }
       const i = pickAt(p[0], p[1]);
       if (i < 0) break;
@@ -1673,8 +1727,15 @@ function doClick(p) {
       const pts = pointsAlong(fp, tool === 'divide' ? divN : 0, tool === 'measure' ? measD : 0);
       if (!pts.length) { toast('لا توجد نقاط بهذه القيم'); break; }
       pushHistory();
-      pts.forEach(q => doc.entities.push({ type: 'point', layer: activeLayer, x: q[0], y: q[1] }));
-      toast('أضيفت ' + pts.length + ' نقطة');
+      if (divBlock) {
+        pts.forEach(q => doc.entities.push({ type: 'insert', name: divBlock, layer: activeLayer, x: q[0], y: q[1], rot: tangentAt(fp, q) }));
+        markIndexDirty();
+        toast('أُدرج ' + pts.length + ' بلوك');
+      } else {
+        pts.forEach(q => doc.entities.push({ type: 'point', layer: activeLayer, x: q[0], y: q[1] }));
+        markIndexDirty();
+        toast('أضيفت ' + pts.length + ' نقطة');
+      }
       draw();
       break;
     }
@@ -1941,6 +2002,20 @@ function doClick(p) {
         sel.forEach(i => mirrorEntity(doc.entities[i], pending[0][0], pending[0][1], pending[1][0], pending[1][1]));
         pending = [];
         draw();
+      }
+      break;
+    }
+    case 'xline': case 'ray': {
+      pending.push(p);
+      if (pending.length >= 2) {
+        const dx = pending[1][0] - pending[0][0], dy = pending[1][1] - pending[0][1];
+        if (dx || dy) {
+          pushHistory();
+          doc.entities.push({ type: tool, layer: activeLayer, x: pending[0][0], y: pending[0][1], dx: dx, dy: dy });
+          markIndexDirty();
+          draw();
+        }
+        pending = [];
       }
       break;
     }
@@ -2851,6 +2926,8 @@ const COMMANDS = {
   'copy': 'copy', 'co': 'copy', 'نسخ': 'copy',
   'rotate': 'rotate', 'ro': 'rotate', 'تدوير': 'rotate',
   'mirror': 'mirror', 'mi': 'mirror', 'انعكاس': 'mirror',
+  'xline': 'xline', 'xl': 'xline', 'خطإنشاء': 'xline',
+  'ray': 'ray', 'شعاع': 'ray',
   'scale': 'scale', 'sc': 'scale', 'تحجيم': 'scale',
   'array': 'array', 'ar': 'array', 'مصفوفة': 'array',
   'offset': 'offset', 'o': 'offset', 'إزاحة': 'offset',
@@ -2931,7 +3008,7 @@ function execCommand(txt) {
   const relMatch = raw.match(/^@?(-?[\d.]+)[,،](-?[\d.]+)$/);
   const polMatch = raw.match(/^@(-?[\d.]+)<(-?[\d.]+)$/);
   const numMatch = raw.match(/^-?[\d.]+$/);
-  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point', 'explode'];
+  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point', 'explode', 'xline', 'ray'];
   if (toolsWithPoints.indexOf(tool) >= 0) {
     if (relMatch && raw.charAt(0) !== '@') { doClick([parseFloat(relMatch[1]), parseFloat(relMatch[2])]); lastPoint = [parseFloat(relMatch[1]), parseFloat(relMatch[2])]; return; }
     if (relMatch && raw.charAt(0) === '@' && lastPoint) { const p = [lastPoint[0] + parseFloat(relMatch[1]), lastPoint[1] + parseFloat(relMatch[2])]; doClick(p); lastPoint = p; return; }
