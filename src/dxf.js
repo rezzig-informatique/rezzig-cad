@@ -167,6 +167,26 @@ function parseEntity(pairs, i) {
     if (pap) e.paper = true;
     return [e, i, null];
   }
+  if (name === 'MLINE') {
+    /* approximation: centerline + two offset lines at +/- scale/2 */
+    let layer = '0', scale = 1, closed = false, color;
+    const pts = [];
+    let px = null;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) layer = v;
+      else if (c === 62) color = parseInt(v);
+      else if (c === 40) scale = num(v);
+      else if (c === 71) closed = (parseInt(v) & 1) === 1;
+      else if (c === 10) px = num(v);
+      else if (c === 20 && px != null) { pts.push([px, num(v)]); px = null; }
+      i++;
+    }
+    if (pts.length < 2) return [null, i, name];
+    const e = { type: 'mline', layer: layer, points: pts, scale: scale || 1, closed: closed };
+    if (color !== undefined && color !== 256) e.color = color;
+    return [e, i, null];
+  }
   if (name === 'MULTILEADER') {
     /* simplified: leader lines + default text -> converted to polyline+text on import */
     const e = { type: 'mleader', layer: '0', text: '', tp: null, th: null, lines: [] };
@@ -185,6 +205,24 @@ function parseEntity(pairs, i) {
       i++;
     }
     return [e, i, null];
+  }
+  if (name === 'LEADER') {
+    /* approximation: leader polyline only */
+    let layer = '0', color;
+    const pts = [];
+    let px = null;
+    while (i < pairs.length && pairs[i][0] !== 0) {
+      const c = pairs[i][0], v = pairs[i][1];
+      if (c === 8) layer = v;
+      else if (c === 62) color = parseInt(v);
+      else if (c === 10) px = num(v);
+      else if (c === 20 && px != null) { pts.push([px, num(v)]); px = null; }
+      i++;
+    }
+    if (pts.length < 2) return [null, i, name];
+    const e = { type: 'polyline', layer: layer, points: pts, bulges: pts.map(() => 0), closed: false };
+    if (color !== undefined && color !== 256) e.color = color;
+    return [e, i, 'LEADER(تقريبي)'];
   }
   const r = collect(pairs, i);
   const map = r[0], multi = r[1];
@@ -388,9 +426,33 @@ function parse(text) {
     } else i++;
   }
   if (!doc.layers['0']) doc.layers['0'] = { name: '0', color: 7, visible: true };
-  /* expand multileaders into polyline+text approximations */
+  /* expand multileaders and mlines into polyline approximations */
   const exp = [];
+  const mlineOff = (e, d) => e.points.map((p, j) => {
+    let nx = 0, ny = 0;
+    for (const k of [j - 1, j]) {
+      if (k < 0 || k + 1 >= e.points.length) continue;
+      const dx = e.points[k + 1][0] - e.points[k][0], dy = e.points[k + 1][1] - e.points[k][1];
+      const L = Math.hypot(dx, dy) || 1;
+      nx += -dy / L; ny += dx / L;
+    }
+    const L = Math.hypot(nx, ny) || 1;
+    return [p[0] + nx / L * d, p[1] + ny / L * d];
+  });
   for (const e of doc.entities) {
+    if (e.type === 'mline') {
+      const mk = pts => {
+        const pl = { type: 'polyline', layer: e.layer, points: pts, bulges: pts.map(() => 0), closed: e.closed };
+        if (e.color !== undefined && e.color !== 256) pl.color = e.color;
+        exp.push(pl);
+      };
+      mk(e.points);
+      const d = (e.scale || 1) / 2;
+      mk(mlineOff(e, d));
+      mk(mlineOff(e, -d));
+      doc.skipped['MLINE(تقريبي)'] = (doc.skipped['MLINE(تقريبي)'] || 0) + 1;
+      continue;
+    }
     if (e.type !== 'mleader') { exp.push(e); continue; }
     e.lines.forEach(pts => {
       const all = e.tp ? pts.concat([e.tp]) : pts;
