@@ -3,6 +3,13 @@
 برنامج رسم هندسي ثنائي الأبعاد (2D CAD) مجاني ومفتوح المصدر، بواجهة عربية، يعمل على ويندوز.
 A free, open-source 2D CAD program for Windows with an Arabic (RTL) interface.
 
+## لقطات / Screenshots
+
+| | |
+|---|---|
+| ![RezzigCAD على ويندوز / on Windows](docs/screenshots/desktop.png) | ![شريط الأدوات العربي / Arabic toolbar](docs/screenshots/tools.png) |
+| ![المقابض الزرقاء للتعديل / Blue grips editing](docs/screenshots/grips.png) | |
+
 ## المميزات | Features
 
 - فتح ملفات **DXF** (كل الإصدارات ASCII من R12 إلى 2018) مباشرة — قارئ مكتوب من الصفر.
