@@ -476,6 +476,22 @@ const hdoc = { layers: {}, blocks: {}, header: {}, entities: [{ type: 'hatch', l
 const hrt = DXF.parse(DXF.write(hdoc));
 check('hatch edge loops survive write', hrt.entities.some(e => e.type === 'hatch' && e.loops.length === 1));
 
+// mtext write/parse roundtrip
+const mdoc = { layers: {}, blocks: {}, header: {}, entities: [{ type: 'text', mtext: true, x: 5, y: 6, h: 3, w: 40, str: 'سطر أول\nسطر ثانٍ', rot: 0, layer: '0' }] };
+const mrt = DXF.parse(DXF.write(mdoc));
+check('mtext roundtrip', (() => {
+  const t = mrt.entities.find(e => e.type === 'text' && e.mtext);
+  return !!t && t.str.indexOf('\n') >= 0 && Math.abs(t.w - 40) < 1e-9;
+})());
+
+// 3dface z roundtrip
+const zdoc = { layers: {}, blocks: {}, header: {}, entities: [{ type: 'face', layer: '0', pts: [[0, 0, 0], [10, 0, 0], [10, 10, 5], [0, 10, 5]] }] };
+const zrt = DXF.parse(DXF.write(zdoc));
+check('3dface z roundtrip', (() => {
+  const f = zrt.entities.find(e => e.type === 'face');
+  return !!f && Math.abs((f.pts[2][2] || 0) - 5) < 1e-9;
+})());
+
 fs.writeFileSync('/tmp/sample-test.dxf', sample);
 console.log(fails === 0 ? 'ALL PASS' : fails + ' FAILURES');
 process.exit(fails === 0 ? 0 : 1);
