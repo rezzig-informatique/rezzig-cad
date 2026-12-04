@@ -193,15 +193,15 @@ function parseEntity(pairs, i) {
     }
     case 'MTEXT': {
       const s = stripMText((multi[3] || []).join('') + (map[1] || ''));
-      e = { type: 'text', x: f(10), y: f(20), h: f(40) || 2.5, str: s, rot: f(50) * Math.PI / 180, mtext: true };
+      e = { type: 'text', x: f(10), y: f(20), h: f(40) || 2.5, str: s, rot: f(50) * Math.PI / 180, mtext: true, w: f(41) || 0 };
       break;
     }
     case 'SOLID':
     case 'TRACE':
-      e = { type: 'solid', pts: solidPts([f(10), f(20)], [f(11), f(21)], [f(13), f(23)], [f(12), f(22)]) };
+      e = { type: 'solid', pts: solidPts([f(10), f(20), f(30)], [f(11), f(21), f(31)], [f(13), f(23), f(33)], [f(12), f(22), f(32)]) };
       break;
     case '3DFACE':
-      e = { type: 'face', pts: solidPts([f(10), f(20)], [f(11), f(21)], [f(12), f(22)], [f(13), f(23)]) };
+      e = { type: 'face', pts: solidPts([f(10), f(20), f(30)], [f(11), f(21), f(31)], [f(12), f(22), f(32)], [f(13), f(23), f(33)]) };
       break;
     case 'ATTRIB':
     case 'ATTDEF': {
@@ -486,7 +486,7 @@ function flatten(doc) {
       case 'polyline': e.points = (e.points || []).map(T); break;
       case 'text': { const q = T([e.x, e.y]); e.x = q[0]; e.y = q[1]; e.h *= s; e.rot = (e.rot || 0) + (e.rotm || 0); delete e.rotm; break; }
       case 'point': { const q = T([e.x, e.y]); e.x = q[0]; e.y = q[1]; break; }
-      case 'solid': case 'face': e.pts = (e.pts || []).map(T); break;
+      case 'solid': case 'face': e.pts = (e.pts || []).map(pp => { const q = T(pp); return pp.length > 2 ? [q[0], q[1], pp[2]] : q; }); break;
       case 'hatch': e.loops = (e.loops || []).map(hatchLoopPts).filter(Boolean).map(lp => { lp.pts = lp.pts.map(T); return lp; }); break;
       case 'spline': e.pts = (e.pts || []).map(T); break;
     }
@@ -598,6 +598,18 @@ function writeEntity(p, e) {
       p(40, fmt(e.ratio)); p(41, fmt(e.a0)); p(42, fmt(e.a1));
       break;
     case 'text':
+      if (e.mtext || (e.str || '').indexOf('\n') >= 0) {
+        p(0, 'MTEXT'); p(8, lay); common();
+        p(10, fmt(e.x)); p(20, fmt(e.y)); p(30, '0');
+        p(40, fmt(e.h || 2.5)); p(41, fmt(e.w || 0)); p(71, 1); p(72, 1);
+        const body = (e.str || '').replace(/\n/g, '\\P');
+        for (let j = 0; j < body.length; j += 250) {
+          const chunk = body.substr(j, 250);
+          if (j + 250 < body.length) { p(3, chunk); } else { p(1, chunk); }
+        }
+        p(50, fmt((e.rot || 0) * 180 / Math.PI));
+        break;
+      }
       p(0, 'TEXT'); p(8, lay); common();
       p(10, fmt(e.x)); p(20, fmt(e.y)); p(30, '0');
       p(40, fmt(e.h)); p(1, (e.str || '').replace(/\n/g, ' '));
@@ -612,10 +624,10 @@ function writeEntity(p, e) {
       const q = e.pts;
       const c3 = q[2] || q[1], c4 = q[3] || q[2] || q[1];
       /* write in DXF zigzag convention: 10,11 = first edge; 12 = third corner (beside first), 13 = fourth */
-      p(10, fmt(q[0][0])); p(20, fmt(q[0][1])); p(30, '0');
-      p(11, fmt(q[1][0])); p(21, fmt(q[1][1])); p(31, '0');
-      p(12, fmt(c4[0])); p(22, fmt(c4[1])); p(32, '0');
-      p(13, fmt(c3[0])); p(23, fmt(c3[1])); p(33, '0');
+      p(10, fmt(q[0][0])); p(20, fmt(q[0][1])); p(30, fmt(q[0][2] || 0));
+      p(11, fmt(q[1][0])); p(21, fmt(q[1][1])); p(31, fmt(q[1][2] || 0));
+      p(12, fmt(c4[0])); p(22, fmt(c4[1])); p(32, fmt(c4[2] || 0));
+      p(13, fmt(c3[0])); p(23, fmt(c3[1])); p(33, fmt(c3[2] || 0));
       break;
     }
     case 'insert':
@@ -628,10 +640,11 @@ function writeEntity(p, e) {
     case 'face': {
       p(0, '3DFACE'); p(8, lay); common();
       const q = e.pts;
-      p(10, fmt(q[0][0])); p(20, fmt(q[0][1])); p(30, '0');
-      p(11, fmt(q[1][0])); p(21, fmt(q[1][1])); p(31, '0');
-      p(12, fmt(q[2][0])); p(22, fmt(q[2][1])); p(32, '0');
-      p(13, fmt(q[3][0])); p(23, fmt(q[3][1])); p(33, '0');
+      const q3 = q[3] || q[2];
+      p(10, fmt(q[0][0])); p(20, fmt(q[0][1])); p(30, fmt(q[0][2] || 0));
+      p(11, fmt(q[1][0])); p(21, fmt(q[1][1])); p(31, fmt(q[1][2] || 0));
+      p(12, fmt(q[2][0])); p(22, fmt(q[2][1])); p(32, fmt(q[2][2] || 0));
+      p(13, fmt(q3[0])); p(23, fmt(q3[1])); p(33, fmt(q3[2] || 0));
       break;
     }
   }

@@ -4,7 +4,7 @@
 
 /* ---------- state ---------- */
 function newDoc() {
-  return { layers: { '0': { name: '0', color: 7, visible: true } }, blocks: {}, entities: [], skipped: {}, paper: 0, header: { insunits: 4 } };
+  return { layers: { '0': { name: '0', color: 7, visible: true } }, blocks: {}, entities: [], skipped: {}, paper: 0, header: { insunits: 4 }, xrefs: {} };
 }
 let doc = newDoc();
 let sel = new Set();
@@ -12,12 +12,15 @@ let view = { scale: 20, ox: 500, oy: 350 };
 let tool = 'select';
 let pending = [];
 let offsetDist = null, filletR = null;
+let mpSrc = null;
 let paperMode = false;
+let view3d = false;
 let lastPoint = null;
 let mouse = { sx: 0, sy: 0, wx: 0, wy: 0 };
 let snapPt = null;
 let ortho = false, gridOn = true, snapOn = true;
 let undoStack = [];
+let redoStack = [];
 let textH = 2.5;
 let drag = null;
 let activeLayer = '0';
@@ -152,10 +155,20 @@ function cloneEntity(e) { return JSON.parse(JSON.stringify(e)); }
 function pushHistory() {
   undoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks }));
   if (undoStack.length > 60) undoStack.shift();
+  redoStack = [];
 }
 function undo() {
   const s = undoStack.pop();
   if (!s) { toast('لا شيء للتراجع عنه'); return; }
+  redoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks }));
+  const o = JSON.parse(s);
+  doc.entities = o.entities; doc.layers = o.layers; doc.blocks = o.blocks || {};
+  sel.clear(); refreshLayers(); draw();
+}
+function redo() {
+  const s = redoStack.pop();
+  if (!s) { toast('لا شيء لإعادته'); return; }
+  undoStack.push(JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks }));
   const o = JSON.parse(s);
   doc.entities = o.entities; doc.layers = o.layers; doc.blocks = o.blocks || {};
   sel.clear(); refreshLayers(); draw();
@@ -371,12 +384,144 @@ function drawEntityAny(e, selSet) {
   if (!isVisible(e)) return;
   drawEntity(e, false, null, 0);
 }
+/* ---------- external references (xref) ---------- */
+function attachXref(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d2 = DXF.parse(String(rd.result));
+      const name = (file.name || 'xref').replace(/\.[^.]+$/, '');
+      doc.xrefs = doc.xrefs || {};
+      doc.xrefs[name] = { name: name, entities: d2.entities || [], layers: d2.layers || {} };
+      refreshLayers();
+      draw();
+      toast('أُرفق المرجع: ' + name + ' (للعرض فقط — زر دمج لتحويله إلى بلوك)');
+    } catch (e2) { toast('تعذّر قراءة المرجع: ' + e2.message); }
+  };
+  rd.readAsText(file);
+}
+function bindXref(name) {
+  const xr = (doc.xrefs || {})[name];
+  if (!xr) return;
+  pushHistory();
+  if (!doc.blocks[name]) doc.blocks[name] = { name: name, bx: 0, by: 0, entities: cloneEntity(xr.entities) };
+  addEntity({ type: 'insert', name: name, x: 0, y: 0, sx: 1, sy: 1, rot: 0 });
+  delete doc.xrefs[name];
+  refreshLayers();
+  draw();
+  toast('تم دمج المرجع كبلوك: ' + name);
+}
+function detachXref(name) {
+  pushHistory();
+  delete doc.xrefs[name];
+  refreshLayers();
+  draw();
+}
+function drawXrefs() {
+  const xrs = doc.xrefs || {};
+  Object.keys(xrs).forEach(nm => {
+    const xr = xrs[nm];
+    const ghost = { name: nm, color: 8, visible: true };
+    xr.entities.forEach(be => {
+      const tmp = Object.assign({}, be);
+      if (tmp.type === 'insert') return;
+      drawEntity(tmp, false, ghost, 0);
+    });
+  });
+}
+
+/* ---------- 3D isometric preview ---------- */
+function isoProject(x, y, z) {
+  const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6);
+  return [(x - y) * c, (z || 0) - (x + y) * s * 0.5];
+}
+function drawIso() {
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#101216';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  const flat = DXF.flatten(doc);
+  const ents = (flat.entities || []).filter(isVisible);
+  /* project to iso, collect draw items with depth key for painter sort */
+  const items = [];
+  const proj = p => isoProject(p[0], p[1], p.length > 2 ? p[2] : 0);
+  ents.forEach(e => {
+    const col = DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#cfd6e4';
+    if (e.type === 'face' || e.type === 'solid') {
+      const pts = e.pts.map(proj);
+      const depth = e.pts.reduce((s, p) => s + p[0] + p[1] + (p[2] || 0), 0) / e.pts.length;
+      items.push({ kind: 'face', pts: pts, depth: depth, col: col });
+    } else if (e.type === 'line') {
+      items.push({ kind: 'line', pts: [proj([e.x1, e.y1, e.z1 || 0]), proj([e.x2, e.y2, e.z2 || 0])], depth: e.x1 + e.y1 + (e.z1 || 0), col: col });
+    } else if (e.type === 'polyline') {
+      const fp = flatPolyline(e, 10);
+      items.push({ kind: 'line', pts: fp.map(p => proj(p)), depth: fp.reduce((s, p) => s + p[0] + p[1], 0) / (fp.length || 1), col: col });
+    } else if (e.type === 'circle') {
+      const pts = [];
+      for (let j = 0; j <= 32; j++) pts.push(proj([e.cx + e.r * Math.cos(j / 32 * Math.PI * 2), e.cy + e.r * Math.sin(j / 32 * Math.PI * 2), 0]));
+      items.push({ kind: 'line', pts: pts, depth: e.cx + e.cy, col: col });
+    } else if (e.type === 'arc') {
+      const pts = arcPoints(e.cx, e.cy, e.r, e.a0, e.a1, true, 20).map(p => proj(p));
+      items.push({ kind: 'line', pts: pts, depth: e.cx + e.cy, col: col });
+    } else if (e.type === 'ellipse') {
+      items.push({ kind: 'line', pts: ellipsePts(e, 40).map(p => proj(p)), depth: e.cx + e.cy, col: col });
+    } else if (e.type === 'text') {
+      items.push({ kind: 'text', p: proj([e.x, e.y, 0]), str: e.str || '', h: e.h || 2.5, depth: e.x + e.y, col: col });
+    }
+  });
+  items.sort((a2, b2) => a2.depth - b2.depth);
+  /* fit iso bbox */
+  let mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18;
+  items.forEach(it => {
+    (it.pts || [it.p]).forEach(p => { mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mny = Math.min(mny, p[1]); mxy = Math.max(mxy, p[1]); });
+  });
+  if (mnx > mxx) return;
+  const sc = Math.min(cv.width / (mxx - mnx || 1), cv.height / (mxy - mny || 1)) * 0.9;
+  const ox = (cv.width - (mxx - mnx) * sc) / 2 - mnx * sc, oy = (cv.height - (mxy - mny) * sc) / 2 - mny * sc;
+  ctx.setTransform(sc, 0, 0, sc, ox, oy);
+  ctx.lineWidth = 1 / sc;
+  ctx.lineCap = 'round';
+  items.forEach(it => {
+    ctx.strokeStyle = it.col;
+    ctx.fillStyle = it.col;
+    if (it.kind === 'face') {
+      ctx.beginPath();
+      ctx.moveTo(it.pts[0][0], -it.pts[0][1]);
+      for (let j = 1; j < it.pts.length; j++) ctx.lineTo(it.pts[j][0], -it.pts[j][1]);
+      ctx.closePath();
+      ctx.globalAlpha = 0.85;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#101216';
+      ctx.stroke();
+    } else if (it.kind === 'line') {
+      ctx.beginPath();
+      ctx.moveTo(it.pts[0][0], -it.pts[0][1]);
+      for (let j = 1; j < it.pts.length; j++) ctx.lineTo(it.pts[j][0], -it.pts[j][1]);
+      ctx.stroke();
+    } else if (it.kind === 'text') {
+      ctx.save();
+      ctx.translate(it.p[0], -it.p[1]);
+      ctx.scale(1 / sc, -1 / sc * -1);
+      ctx.font = (it.h * sc) + "px Tahoma, Arial";
+      ctx.fillText(it.str, 0, 0);
+      ctx.restore();
+    }
+  });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#8ab4ff';
+  ctx.font = '12px Tahoma';
+  ctx.fillText('عرض ثلاثي الأبعاد (معاينة فقط) — اضغط 3D للعودة', 10, 20);
+}
+
 function draw() {
+  if (view3d) { drawIso(); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#16181d';
   ctx.fillRect(0, 0, canvas.width / dpr, canvas.height / dpr);
   if (paperMode) { drawPaper(); updateStatus(); return; }
   drawGrid();
+  if (!paperMode) drawXrefs();
   setXform();
   for (let i = 0; i < doc.entities.length; i++) {
     const e = doc.entities[i];
@@ -937,6 +1082,7 @@ function arraySelected(rows, cols, dx, dy, polar, count, ang) {
 /* ---------- end geometry transforms ---------- */
 
 function setTool(t) {
+  if (t !== 'matchprop') mpSrc = null;
   tool = t; pending = [];
   document.querySelectorAll('#toolbar button[data-tool]').forEach(b => {
     b.classList.toggle('active', b.dataset.tool === t);
@@ -1005,10 +1151,109 @@ function doClick(p) {
         pending = [];
       }
       break;
-    case 'text': {
-      const s = prompt('النص:');
-      if (s) addEntity({ type: 'text', x: p[0], y: p[1], h: textH, str: s, rot: 0 });
+    case 'ellipse': {
+      pending.push(p);
+      if (pending.length >= 3) {
+        const c = pending[0], ax = pending[1], other = pending[2];
+        const mx = ax[0] - c[0], my = ax[1] - c[1];
+        const rx = Math.hypot(mx, my);
+        /* distance from third point to axis line = minor radius (approx) */
+        const L = rx || 1;
+        const d = Math.abs((other[0] - c[0]) * (-my / L) - (other[1] - c[1]) * (mx / L));
+        const ratio = rx > 0 ? Math.min(1, d / rx) : 1;
+        addEntity({ type: 'ellipse', cx: c[0], cy: c[1], mx: mx, my: my, ratio: ratio, a0: 0, a1: Math.PI * 2 });
+        pending = [];
+      }
+      break;
+    }
+    case 'polygon': {
+      pending.push(p);
+      if (pending.length === 1) {
+        const nv = parseInt(prompt('عدد الأضلاع:', '6'));
+        if (!(nv >= 3)) { pending = []; break; }
+        pending.n = nv;
+        toast('انقر نصف القطر');
+      } else if (pending.length >= 2) {
+        const nv = pending.n || 6;
+        const c = pending[0];
+        const r = Math.hypot(p[0] - c[0], p[1] - c[1]);
+        const a0 = Math.atan2(p[1] - c[1], p[0] - c[0]);
+        const pts = [], bl = [];
+        for (let j = 0; j < nv; j++) {
+          pts.push([c[0] + r * Math.cos(a0 + j * 2 * Math.PI / nv), c[1] + r * Math.sin(a0 + j * 2 * Math.PI / nv)]);
+          bl.push(0);
+        }
+        addEntity({ type: 'polyline', points: pts, bulges: bl, closed: true });
+        pending = [];
+      }
+      break;
+    }
+    case 'point':
+      addEntity({ type: 'point', x: p[0], y: p[1] });
+      break;
+    case 'text': case 'mtext': {
+      const s = prompt(tool === 'mtext' ? 'النص متعدد الأسطر (اكتب \\n لسطر جديد):' : 'النص:');
+      if (s) {
+        const str = tool === 'mtext' ? s.replace(/\\n/g, '\n') : s;
+        addEntity({ type: 'text', x: p[0], y: p[1], h: textH, str: str, rot: 0, mtext: tool === 'mtext' || str.indexOf('\n') >= 0 });
+      }
       setTool('select');
+      break;
+    }
+    case 'extrude': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) { toast('انقر شكلاً مغلقاً (متعدد خطوط مغلق، دائرة، قطع ناقص)'); break; }
+      const e0 = doc.entities[idx];
+      let base = null;
+      if (e0.type === 'polyline' && e0.closed) base = flatPolyline(e0, 16);
+      else if (e0.type === 'circle') {
+        base = [];
+        for (let j = 0; j < 32; j++) base.push([e0.cx + e0.r * Math.cos(j / 32 * Math.PI * 2), e0.cy + e0.r * Math.sin(j / 32 * Math.PI * 2)]);
+      } else if (e0.type === 'ellipse' && Math.abs((e0.a1 != null ? e0.a1 : Math.PI * 2) - (e0.a0 || 0) - Math.PI * 2) < 1e-6) base = ellipsePts(e0, 32);
+      if (!base || base.length < 3) { toast('البثق يحتاج شكلاً مغلقاً'); break; }
+      const hv = parseFloat(prompt('ارتفاع البثق (وحدة الرسم):', '30'));
+      if (!(hv > 0)) break;
+      pushHistory();
+      const lay = e0.layer || activeLayer;
+      const col = e0.color;
+      const n = base.length;
+      for (let j = 0; j < n; j++) {
+        const q1 = base[j], q2 = base[(j + 1) % n];
+        const f = { type: 'face', layer: lay, pts: [[q1[0], q1[1], 0], [q2[0], q2[1], 0], [q2[0], q2[1], hv], [q1[0], q1[1], hv]] };
+        if (col != null) f.color = col;
+        doc.entities.push(f);
+      }
+      /* top cap as triangle fan */
+      const cx2 = base.reduce((s, q) => s + q[0], 0) / n, cy2 = base.reduce((s, q) => s + q[1], 0) / n;
+      for (let j = 0; j < n; j++) {
+        const q1 = base[j], q2 = base[(j + 1) % n];
+        const f = { type: 'face', layer: lay, pts: [[cx2, cy2, hv], [q1[0], q1[1], hv], [q2[0], q2[1], hv]] };
+        if (col != null) f.color = col;
+        doc.entities.push(f);
+      }
+      toast('تم البثق — بدّل إلى عرض 3D للمعاينة');
+      setTool('select');
+      draw();
+      break;
+    }
+    case 'matchprop': {
+      const idx = pickAt(p[0], p[1]);
+      if (idx < 0) break;
+      if (mpSrc == null) {
+        mpSrc = idx;
+        toast('انقر العناصر لتطبيق الخصائص عليها — Esc للإنهاء');
+      } else {
+        const src = doc.entities[mpSrc], dst = doc.entities[idx];
+        if (src && dst && idx !== mpSrc) {
+          pushHistory();
+          dst.layer = src.layer;
+          if (src.color != null) dst.color = src.color; else delete dst.color;
+          if (src.linetype) dst.linetype = src.linetype; else delete dst.linetype;
+          if (src.linewt != null) dst.linewt = src.linewt; else delete dst.linewt;
+          if (src.type === 'text' && dst.type === 'text') dst.h = src.h;
+          draw();
+        }
+      }
       break;
     }
     case 'move': case 'copy': {
@@ -1420,7 +1665,58 @@ function refreshLayers() {
       }
     };
     row.appendChild(eye); row.appendChild(sw); row.appendChild(nm);
+    /* per-layer linetype */
+    const lt = document.createElement('select');
+    lt.className = 'llt';
+    LT_NAMES.forEach(n => {
+      const o = document.createElement('option');
+      o.value = n; o.textContent = n;
+      if ((l.linetype || 'CONTINUOUS') === n) o.selected = true;
+      lt.appendChild(o);
+    });
+    lt.onclick = ev => ev.stopPropagation();
+    lt.addEventListener('change', () => {
+      pushHistory();
+      if (lt.value === 'CONTINUOUS') delete l.linetype; else l.linetype = lt.value;
+      draw();
+    });
+    row.appendChild(lt);
+    /* per-layer lineweight */
+    const lw = document.createElement('select');
+    lw.className = 'llw';
+    [{ v: null, t: 'افتراضي' }, { v: 13, t: '0.13' }, { v: 25, t: '0.25' }, { v: 35, t: '0.35' }, { v: 50, t: '0.50' }, { v: 70, t: '0.70' }, { v: 100, t: '1.00' }].forEach(w => {
+      const o = document.createElement('option');
+      o.value = w.v == null ? '' : w.v; o.textContent = w.t;
+      if ((l.linewt == null ? '' : String(l.linewt)) === o.value) o.selected = true;
+      lw.appendChild(o);
+    });
+    lw.onclick = ev => ev.stopPropagation();
+    lw.addEventListener('change', () => {
+      pushHistory();
+      if (lw.value === '') delete l.linewt; else l.linewt = parseInt(lw.value);
+      draw();
+    });
+    row.appendChild(lw);
     row.onclick = () => { activeLayer = name; refreshLayers(); };
+    layersEl.appendChild(row);
+  });
+  /* xrefs */
+  const xrs = doc.xrefs || {};
+  Object.keys(xrs).forEach(nm => {
+    const row = document.createElement('div');
+    row.className = 'layer-row';
+    const nmEl = document.createElement('span');
+    nmEl.className = 'lname';
+    nmEl.textContent = 'مرفق: ' + nm;
+    nmEl.style.color = '#8ab4ff';
+    const bb = document.createElement('button');
+    bb.textContent = 'دمج';
+    bb.title = 'تحويل المرجع إلى بلوك داخلي';
+    bb.onclick = ev => { ev.stopPropagation(); bindXref(nm); };
+    const dd = document.createElement('button');
+    dd.textContent = 'إزالة';
+    dd.onclick = ev => { ev.stopPropagation(); detachXref(nm); };
+    row.appendChild(nmEl); row.appendChild(bb); row.appendChild(dd);
     layersEl.appendChild(row);
   });
   const add = document.createElement('button');
@@ -1467,6 +1763,7 @@ function download(name, content, mime) {
 function saveDXF() {
   download('rezzig-cad.dxf', DXF.write(doc), 'application/dxf');
   toast('تم حفظ الملف rezzig-cad.dxf');
+  if (doc.xrefs && Object.keys(doc.xrefs).length) toast('ملاحظة: المرفقات الخارجية لا تُحفظ في DXF — ادمجها أولاً');
 }
 async function saveDWG() {
   if (window.electronAPI && window.electronAPI.saveDwg) {
@@ -1481,7 +1778,7 @@ async function saveDWG() {
   }
 }
 function saveProject() {
-  download('rezzig-cad-project.json', JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, header: doc.header, paperEntities: doc.paperEntities || [], linetypes: doc.linetypes || {} }), 'application/json');
+  download('rezzig-cad-project.json', JSON.stringify({ entities: doc.entities, layers: doc.layers, blocks: doc.blocks, header: doc.header, paperEntities: doc.paperEntities || [], linetypes: doc.linetypes || {}, xrefs: doc.xrefs || {} }), 'application/json');
   toast('تم حفظ المشروع');
 }
 function loadText(txt) {
@@ -1493,8 +1790,10 @@ function loadText(txt) {
       doc.layers = o.layers || { '0': { name: '0', color: 7, visible: true } };
       doc.blocks = o.blocks || {};
       doc.skipped = {}; doc.paper = 0;
+      doc.xrefs = o.xrefs || {};
       doc.paperEntities = o.paperEntities || [];
       doc.linetypes = o.linetypes || {};
+      doc.xrefs = o.xrefs || {};
       doc.header = o.header || { insunits: 4 };
     } else {
       const nd = DXF.parse(txt);
@@ -1608,6 +1907,7 @@ const COMMANDS = {
   'circle': 'circle', 'c': 'circle', 'دائرة': 'circle',
   'arc': 'arc', 'a': 'arc', 'قوس': 'arc',
   'text': 'text', 't': 'text', 'نص': 'text',
+  'mtext': 'mtext', 'mt': 'mtext', 'نصم': 'mtext',
   'move': 'move', 'm': 'move', 'تحريك': 'move',
   'copy': 'copy', 'co': 'copy', 'نسخ': 'copy',
   'rotate': 'rotate', 'ro': 'rotate', 'تدوير': 'rotate',
@@ -1624,6 +1924,11 @@ const COMMANDS = {
   'dim': 'dim', 'بعد': 'dim', 'بُعد': 'dim',
   'dimrad': 'dimrad', 'نصف': 'dimrad',
   'hatch': 'hatch', 'h': 'hatch', 'هاشور': 'hatch',
+  'extrude': 'extrude', 'بثق': 'extrude',
+  'ellipse': 'ellipse', 'el': 'ellipse', 'ناقص': 'ellipse',
+  'polygon': 'polygon', 'pol': 'polygon', 'مضلع': 'polygon',
+  'point': 'point', 'po': 'point', 'نقطة': 'point',
+  'matchprop': 'matchprop', 'ma': 'matchprop', 'مطابقة': 'matchprop',
   'dist': 'dist', 'مسافة': 'dist',
   'area': 'area', 'مساحة': 'area',
   'pan': 'pan', 'p': 'pan'
@@ -1686,7 +1991,7 @@ function execCommand(txt) {
   const relMatch = raw.match(/^@?(-?[\d.]+)[,،](-?[\d.]+)$/);
   const polMatch = raw.match(/^@(-?[\d.]+)<(-?[\d.]+)$/);
   const numMatch = raw.match(/^-?[\d.]+$/);
-  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'insert', 'block', 'text', 'array', 'select', 'scale'];
+  const toolsWithPoints = ['line', 'polyline', 'rect', 'circle', 'arc', 'move', 'copy', 'rotate', 'mirror', 'offset', 'trim', 'extend', 'fillet', 'insert', 'block', 'text', 'mtext', 'array', 'select', 'scale', 'extrude', 'matchprop', 'ellipse', 'polygon', 'point'];
   if (toolsWithPoints.indexOf(tool) >= 0) {
     if (relMatch && raw.charAt(0) !== '@') { doClick([parseFloat(relMatch[1]), parseFloat(relMatch[2])]); lastPoint = [parseFloat(relMatch[1]), parseFloat(relMatch[2])]; return; }
     if (relMatch && raw.charAt(0) === '@' && lastPoint) { const p = [lastPoint[0] + parseFloat(relMatch[1]), lastPoint[1] + parseFloat(relMatch[2])]; doClick(p); lastPoint = p; return; }
@@ -1706,6 +2011,22 @@ function execCommand(txt) {
   }
   if (COMMANDS[low]) { setTool(COMMANDS[low]); return; }
   if (low === 'undo' || low === 'u' || raw === 'تراجع') { undo(); return; }
+  if (low === 'redo' || raw === 'إعادة') { redo(); return; }
+  if (low === 'purge' || raw === 'تنظيف') {
+    pushHistory();
+    const usedBlocks = new Set();
+    doc.entities.forEach(e => { if (e.type === 'insert') usedBlocks.add(e.name); });
+    const usedLayers = new Set(['0']);
+    doc.entities.forEach(e => usedLayers.add(e.layer || '0'));
+    let nb = 0, nl = 0;
+    Object.keys(doc.blocks).forEach(n => { if (!usedBlocks.has(n)) { delete doc.blocks[n]; nb++; } });
+    Object.keys(doc.layers).forEach(n => { if (!usedLayers.has(n)) { delete doc.layers[n]; nl++; } });
+    if (!doc.layers[activeLayer]) activeLayer = '0';
+    refreshLayers(); draw();
+    cmdLog('PURGE: أزيل ' + nb + ' بلوك، ' + nl + ' طبقة');
+    toast('تنظيف: أزيل ' + nb + ' بلوك و ' + nl + ' طبقة غير مستخدمة');
+    return;
+  }
   if (low === 'zoom' || low === 'z') { setTool('pan'); return; }
   if (low === 'fit' || raw === 'ملاءمة') { fit(); return; }
   if (low === 'save' || raw === 'حفظ') { saveDXF(); return; }
@@ -1831,26 +2152,37 @@ function setSpace(paper) {
 }
 
 /* ---------- print / PDF ---------- */
-function printPlot() {
-  const w = 1600, h = 1200;
+function printPlot(opts) {
+  opts = opts || { paper: '210,297', orient: 'p', scale: 'fit', mono: true };
+  const pd = opts.paper.split(',').map(Number);
+  let pw = pd[0], ph = pd[1];
+  if (opts.orient === 'l') { const t = pw; pw = ph; ph = t; }
+  const pxmm = 4; /* ~100 dpi */
+  const W = Math.round(pw * pxmm), H = Math.round(ph * pxmm);
   const oc = document.createElement('canvas');
-  oc.width = w; oc.height = h;
+  oc.width = W; oc.height = H;
   const octx = oc.getContext('2d');
   const bb = bboxAll();
   if (!bb) { toast('لا يوجد رسم للطباعة'); return; }
   const bw = bb[2] - bb[0] || 1, bh = bb[3] - bb[1] || 1;
-  const sc = Math.min(w / bw, h / bh) * 0.92;
+  let sc;
+  if (opts.scale === 'fit') sc = Math.min(W / bw, H / bh) * 0.92;
+  else sc = pxmm / parseFloat(opts.scale);
+  const ox = (W - bw * sc) / 2 - bb[0] * sc, oy = (H - bh * sc) / 2 + bb[1] * sc;
+  /* warn if clipped */
+  if (opts.scale !== 'fit' && (bw * sc > W || bh * sc > H)) toast('تنبيه: الرسم أكبر من الورقة بهذا المقياس — سيُقتطع');
   octx.fillStyle = '#ffffff';
-  octx.fillRect(0, 0, w, h);
-  octx.setTransform(sc, 0, 0, -sc, (w - bw * sc) / 2 - bb[0] * sc, (h + bh * sc) / 2 + bb[1] * sc);
+  octx.fillRect(0, 0, W, H);
+  octx.setTransform(sc, 0, 0, -sc, ox, oy);
   const ents = paperMode ? (doc.paperEntities || []).filter(e => e.type !== 'viewport') : doc.entities;
   octx.lineCap = 'round';
   const drawE = (e) => {
     if (!isVisible(e)) return;
-    octx.strokeStyle = '#000000';
-    octx.fillStyle = '#000000';
+    const col = opts.mono ? '#000000' : (DXF.aciToHex(e.color != null && e.color !== 256 ? e.color : (layerOf(e) || {}).color) || '#000000');
+    octx.strokeStyle = col;
+    octx.fillStyle = col;
     const lwt = e.linewt != null && e.linewt >= 0 ? e.linewt : (layerOf(e) || {}).linewt;
-    octx.lineWidth = (lwt != null && lwt >= 0 ? Math.max(1, lwt / 100 * sc) : 1) / sc;
+    octx.lineWidth = (lwt != null && lwt >= 0 ? Math.max(1, lwt / 100 * pxmm) : 1) / sc;
     octx.beginPath();
     switch (e.type) {
       case 'line': octx.moveTo(e.x1, e.y1); octx.lineTo(e.x2, e.y2); octx.stroke(); break;
@@ -1866,7 +2198,16 @@ function printPlot() {
         break;
       }
       case 'ellipse': octx.ellipse(e.cx, e.cy, Math.hypot(e.mx, e.my), Math.hypot(e.mx, e.my) * (e.ratio || 1), Math.atan2(e.my, e.mx), e.a0, e.a1); octx.stroke(); break;
-      case 'text': octx.font = (e.h || 2.5) + 'px Tahoma, Arial'; octx.fillText(e.str || '', e.x, e.y); break;
+      case 'text': {
+        octx.save();
+        octx.translate(e.x, e.y); octx.rotate(-(e.rot || 0)); octx.scale(1 / sc, -1 / sc);
+        octx.font = ((e.h || 2.5) * sc) + "px Tahoma, Arial";
+        octx.textBaseline = 'alphabetic';
+        const lines = (e.str || '').split('\n');
+        for (let j = 0; j < lines.length; j++) octx.fillText(lines[j], 0, j * (e.h || 2.5) * 1.25 * sc);
+        octx.restore();
+        break;
+      }
       case 'point': octx.arc(e.x, e.y, 2 / sc, 0, Math.PI * 2); octx.fill(); break;
       case 'solid': case 'face': {
         const q = e.pts;
@@ -1889,13 +2230,27 @@ function printPlot() {
       }
       case 'hatch': {
         e.loops.forEach(lp => {
-          octx.beginPath();
-          if (lp.pts.length) {
-            octx.moveTo(lp.pts[0][0], lp.pts[0][1]);
-            for (let j = 1; j < lp.pts.length; j++) octx.lineTo(lp.pts[j][0], lp.pts[j][1]);
+          const pts = (lp.pts && lp.pts.length) ? lp.pts : [];
+          if (pts.length) {
+            octx.beginPath();
+            octx.moveTo(pts[0][0], pts[0][1]);
+            for (let j = 1; j < pts.length; j++) octx.lineTo(pts[j][0], pts[j][1]);
             octx.closePath();
+            if (e.solid) octx.fill();
+            else {
+              /* pattern lines clipped to loop */
+              octx.save(); octx.clip();
+              const ang = e.angle || 0, gap = 2.5 * (e.scale || 1);
+              let mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18;
+              pts.forEach(pt => { mnx = Math.min(mnx, pt[0]); mxx = Math.max(mxx, pt[0]); mny = Math.min(mny, pt[1]); mxy = Math.max(mxy, pt[1]); });
+              const cx = (mnx + mxx) / 2, cy = (mny + mxy) / 2, L = (mxx - mnx + mxy - mny);
+              octx.translate(cx, cy); octx.rotate(-ang);
+              octx.beginPath();
+              for (let t = -L; t <= L; t += gap) { octx.moveTo(t, -L); octx.lineTo(t, L); }
+              octx.stroke();
+              octx.restore();
+            }
           }
-          if (e.solid) octx.fill(); else octx.stroke();
         });
         break;
       }
@@ -1909,6 +2264,20 @@ function printPlot() {
   win.document.close();
   win.focus();
   setTimeout(() => { win.print(); }, 400);
+}
+function openPlotDialog() {
+  const d = document.getElementById('plot-dialog');
+  d.style.display = 'block';
+  document.getElementById('plot-cancel').onclick = () => { d.style.display = 'none'; };
+  document.getElementById('plot-ok').onclick = () => {
+    d.style.display = 'none';
+    printPlot({
+      paper: document.getElementById('plot-paper').value,
+      orient: document.getElementById('plot-orient').value,
+      scale: document.getElementById('plot-scale').value,
+      mono: document.getElementById('plot-mono').checked
+    });
+  };
 }
 
 /* ---------- toolbar wiring ---------- */
@@ -1938,7 +2307,18 @@ document.getElementById('btn-undo').addEventListener('click', undo);
 document.getElementById('btn-ortho').addEventListener('click', toggleOrtho);
 document.getElementById('btn-grid').addEventListener('click', toggleGrid);
 document.getElementById('btn-snap').addEventListener('click', toggleSnap);
-document.getElementById('btn-print').addEventListener('click', printPlot);
+document.getElementById('btn-print').addEventListener('click', openPlotDialog);
+document.getElementById('btn-3d').addEventListener('click', () => {
+  view3d = !view3d;
+  markToggle('btn-3d', view3d);
+  if (view3d) toast('معاينة ثلاثية الأبعاد — التحرير من العرض العلوي');
+  draw();
+});
+document.getElementById('btn-xref').addEventListener('click', () => document.getElementById('xref-input').click());
+document.getElementById('xref-input').addEventListener('change', ev => {
+  if (ev.target.files && ev.target.files[0]) attachXref(ev.target.files[0]);
+  ev.target.value = '';
+});
 document.getElementById('tab-model').addEventListener('click', () => setSpace(false));
 document.getElementById('tab-paper').addEventListener('click', () => setSpace(true));
 const ltInput = document.getElementById('ltscale');

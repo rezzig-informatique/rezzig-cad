@@ -30,6 +30,7 @@
   .layer-row:hover { background: #262b36; }
   .layer-row.active { background: #0d5e8a; }
   .layer-row .lname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layer-row select { background: #12151b; color: #aab; border: 1px solid #343a47; border-radius: 4px; font-size: 10px; max-width: 62px; }
   .layer-row button { background: none; border: none; cursor: pointer; font-size: 13px; color: #e6e6e6; }
   .swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #555 !important; padding: 0; }
   #add-layer { width: 100%; margin-top: 6px; background: #262b36; color: #e6e6e6;
@@ -89,7 +90,11 @@
     <button data-tool="rect">مستطيل</button>
     <button data-tool="circle" title="D">دائرة</button>
     <button data-tool="arc" title="A">قوس</button>
+    <button data-tool="ellipse" title="قطع ناقص: مركز، نهاية محور، نقطة المحور الثاني">ناقص</button>
+    <button data-tool="polygon" title="مضلع منتظم: مركز ثم نصف قطر">مضلع</button>
+    <button data-tool="point" title="نقطة">نقطة</button>
     <button data-tool="text" title="T">نص</button>
+    <button data-tool="mtext" title="نص متعدد الأسطر (MT)">نص متعدد</button>
     <button data-tool="block" title="إنشاء بلوك من العناصر المحددة">بلوك</button>
     <button data-tool="insert" title="إدراج بلوك">إدراج</button>
     <button data-tool="dim" title="بُعد بين نقطتين">بُعد</button>
@@ -97,6 +102,8 @@
     <button data-tool="hatch" title="هاشور داخل متعدد خطوط مغلق">هاشور</button>
     <button data-tool="dist" title="قياس مسافة">قياس</button>
     <button data-tool="area" title="قياس مساحة">مساحة</button>
+    <button data-tool="extrude" title="بثق شكل مغلق إلى مجسّم 3D">بثق</button>
+    <button data-tool="matchprop" title="مطابقة خصائص عنصر آخر">مطابقة</button>
     <span class="sep"></span>
     <button data-tool="pan" title="أو اسحب بزر الفأرة الأوسط">تحريك العرض</button>
     <button id="btn-zin">+</button>
@@ -104,6 +111,8 @@
     <button id="btn-fit" title="ملاءمة الرسم للشاشة">ملاءمة</button>
     <button id="btn-undo" title="Ctrl+Z">تراجع</button>
     <button id="btn-print" title="طباعة / تصدير PDF">طباعة</button>
+    <button id="btn-3d" title="عرض ثلاثي الأبعاد (للمعاينة فقط)">3D</button>
+    <button id="btn-xref" title="إرفاق مرجع خارجي (DXF/DWG)">مرفق</button>
     <span class="sep"></span>
     <button id="btn-snap" title="التقاط النقاط">التقاط</button>
     <button id="btn-ortho" title="F8">متعامد</button>
@@ -137,7 +146,33 @@
 </div>
 <div id="toast"></div>
 <input type="file" id="file-input" accept=".dxf,.json,.txt" style="display:none">
+<input type="file" id="xref-input" accept=".dxf,.json" style="display:none">
 <script src="dxf.js"></script>
 <script src="app.js"></script>
+<div id="plot-dialog" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50">
+  <div style="background:#1a1e26;border:1px solid #343a47;border-radius:8px;width:300px;margin:12vh auto;padding:14px;color:#e6e6e6;font-size:13px">
+    <div style="font-weight:bold;margin-bottom:8px">طباعة / تصدير PDF</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <label>المقاس: <select id="plot-paper" style="background:#12151b;color:#e6e6e6">
+        <option value="210,297">A4</option><option value="297,420">A3</option>
+        <option value="420,594">A2</option><option value="594,841">A1</option><option value="841,1189">A0</option>
+      </select></label>
+      <label>الاتجاه: <select id="plot-orient" style="background:#12151b;color:#e6e6e6">
+        <option value="p">عمودي</option><option value="l">أفقي</option>
+      </select></label>
+      <label>المقياس: <select id="plot-scale" style="background:#12151b;color:#e6e6e6">
+        <option value="fit">ملاءمة</option><option value="1">1:1</option><option value="2">1:2</option>
+        <option value="5">1:5</option><option value="10">1:10</option><option value="20">1:20</option>
+        <option value="50" selected>1:50</option><option value="100">1:100</option>
+      </select></label>
+      <label><input type="checkbox" id="plot-mono" checked> أحادي اللون (أسود)</label>
+      <div style="color:#889;font-size:11px">المقياس يفترض أن وحدة الرسم = ملم.</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+        <button id="plot-cancel" style="background:#262b36;color:#e6e6e6;border:1px solid #343a47;border-radius:6px;padding:4px 12px">إلغاء</button>
+        <button id="plot-ok" style="background:#0d5e8a;color:#fff;border:1px solid #1a8ac4;border-radius:6px;padding:4px 12px">طباعة</button>
+      </div>
+    </div>
+  </div>
+</div>
 </body>
 </html>
