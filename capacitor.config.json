@@ -1,0 +1,1 @@
+{ "appId": "dz.rezzig.cad", "appName": "Rezzig CAD", "webDir": "apk-web", "server": { "androidScheme": "https" }, "android": { "allowMixedContent": false } }
